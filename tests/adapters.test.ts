@@ -108,6 +108,18 @@ describe("neighborhood-api adapter", () => {
     expect(recs[0]).toMatchObject({ kind: "event", date: "2026-12-01", start: "2026-12-01T18:00:00", location: "Black Bird, Irving St", tags: ["literary"] });
     expect(recs[1].kind).toBe("group");
   });
+
+  it("reads dreams and plans as proposals, with what each is waiting on", () => {
+    const c = ctx({ id: "send-it", name: "SEND IT!" });
+    const dream = { id: "dream_sendit_surf", name: "Surf lessons for grown-ups", description: "Four mornings at Ocean Beach.", category: ["send-it"], status: "gathering", seeking: { goal: 12, unit: "neighbors who would sign up", by: "2026-12-20", backed: 9 }, ways_in: ["Count me in", "Lend gear or a space"], organizer: { name: "Josh" }, url: "https://x/#/p/surf" };
+    const plan = { id: "plan_sendit_ocean", name: "Ocean safety for parents", status: "sent", seeking: { goal: 20, unit: "interested parents", by: "2027-01-31", backed: 23 } };
+    const recs = neighborhoodApiAdapter.normalize({ dreams: [dream], plans: [plan] }, c);
+    expect(recs.map((r) => r.kind)).toEqual(["proposal", "proposal"]);
+    const d = recs.find((r) => r.id === "send-it:dreams:dream_sendit_surf")!;
+    expect(d.text).toBe("Four mornings at Ocean Beach. Needs 12 neighbors who would sign up by 2026-12-20; 9 in so far. Ways in: Count me in, Lend gear or a space. Floated by Josh. Type: send-it.");
+    expect(d.url).toBe("https://x/#/p/surf");
+    expect(recs.find((r) => r.id === "send-it:plans:plan_sendit_ocean")!.text).toBe("Reached its number: 23 of 20 interested parents.");
+  });
 });
 
 describe("injection scanner", () => {

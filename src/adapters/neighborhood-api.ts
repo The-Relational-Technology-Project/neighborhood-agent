@@ -91,7 +91,7 @@ export const neighborhoodApiAdapter: Adapter = {
           id: `${src.id}:${coll}:${String(item.id ?? item.name)}`,
           kind,
           title: String(item.name ?? item.title ?? ""),
-          text: [item.description ? String(item.description) : "", category.length ? `Type: ${category.join(", ")}.` : "", item.cost ? `Cost: ${String(item.cost)}.` : ""].filter(Boolean).join(" "),
+          text: [item.description ? String(item.description) : "", seekingLine(item), category.length ? `Type: ${category.join(", ")}.` : "", item.cost ? `Cost: ${String(item.cost)}.` : ""].filter(Boolean).join(" "),
           date: start ? start.slice(0, 10) : undefined,
           start,
           end,
@@ -107,6 +107,25 @@ export const neighborhoodApiAdapter: Adapter = {
     return out;
   },
 };
+
+/**
+ * A dream or a plan can say what it is waiting on: how many neighbors, of what kind, by when, and how
+ * many are in so far. That is the whole point of a threshold project, so it goes in the text Knowy reads.
+ */
+function seekingLine(item: Record<string, unknown>): string {
+  const s = item.seeking as Record<string, unknown> | undefined;
+  const who = (item.organizer as Record<string, unknown> | undefined)?.name;
+  const ways = Array.isArray(item.ways_in) ? item.ways_in.map(String) : [];
+  const parts: string[] = [];
+  if (s && Number(s.goal) > 0) {
+    const by = s.by ? ` by ${String(s.by)}` : "";
+    const backed = s.backed === undefined || s.backed === null ? "" : `; ${Number(s.backed)} in so far`;
+    parts.push(item.status === "sent" || item.status === "live" ? `Reached its number: ${Number(s.backed ?? s.goal)} of ${Number(s.goal)} ${str(s.unit)}.` : `Needs ${Number(s.goal)} ${str(s.unit)}${by}${backed}.`.replace(/\s+/g, " "));
+  }
+  if (ways.length) parts.push(`Ways in: ${ways.join(", ")}.`);
+  if (who) parts.push(`Floated by ${String(who)}.`);
+  return parts.join(" ");
+}
 
 function str(v: unknown): string {
   return v == null ? "" : String(v);
