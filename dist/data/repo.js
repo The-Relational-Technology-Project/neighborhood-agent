@@ -29,6 +29,30 @@ async function listMd(dir) {
         return [];
     }
 }
+/** dreams/*.json: each file is a Neighborhood API dreams list, `{ meta, dreams: [...] }` or a bare array. */
+async function readDreams(dir, loadErrors) {
+    const out = [];
+    let names = [];
+    try {
+        names = (await fs.readdir(dir)).filter((n) => n.endsWith(".json")).sort();
+    }
+    catch {
+        return out;
+    }
+    for (const file of names) {
+        try {
+            const doc = JSON.parse(await readText(path.join(dir, file)));
+            const body = (Array.isArray(doc) ? { dreams: doc } : doc);
+            const items = (Array.isArray(body?.dreams) ? body.dreams : []).filter((x) => Boolean(x) && typeof x === "object" && Boolean(x.name));
+            out.push({ file, meta: body?.meta ?? {}, items });
+        }
+        catch (err) {
+            console.warn(`[repo] could not parse dreams/${file}:`, err.message);
+            loadErrors.push(`dreams/${file}: ${err.message.split("\n")[0]}`);
+        }
+    }
+    return out;
+}
 async function readDocs(dir) {
     const out = [];
     for (const name of await listMd(dir)) {
@@ -264,6 +288,7 @@ export async function loadRepo(root) {
         loadErrors,
         events: await readDocs(path.join(root, "events")),
         proposals: await readDocs(path.join(root, "proposals")),
+        dreams: await readDreams(path.join(root, "dreams"), loadErrors),
         corrections,
         archive: await readDocs(path.join(root, "archive")),
         suggestions: await readDocs(path.join(root, "suggestions")),

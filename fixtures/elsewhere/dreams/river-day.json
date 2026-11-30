@@ -1,0 +1,6 @@
+{
+  "meta": { "publisher": "elsewhere-notes", "license": "CC BY 4.0", "about": "Dreams shared at River Day." },
+  "dreams": [
+    { "id": "drm_bench", "name": "A bench by the river", "description": "Somewhere to sit and watch the water.", "status": "shared", "dreamer": { "name": "a neighbor" }, "seeking": { "summary": "someone who can build one" }, "shared": { "date": "2026-06-01", "at": "River Day" } }
+  ]
+}

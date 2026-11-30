@@ -20,6 +20,8 @@ describe("data repo loading", () => {
     expect(repo.resources[0].answers).toContain("do we have a tool library");
     expect(repo.events[0].data.title).toBe("River Day");
     expect(repo.proposals[0].data.status).toBe("open");
+    expect(repo.dreams).toHaveLength(1);
+    expect(repo.dreams[0]).toMatchObject({ file: "river-day.json", items: [{ id: "drm_bench", name: "A bench by the river" }] });
     expect(repo.corrections[0]).toMatchObject({ target: "The Diner", field: "hours", now: "6am to 2pm, closed Mondays" });
     expect(repo.archive.map((a) => a.file)).toEqual(["the-mill.md"]);
     expect(repo.settings.daily_note).toBe("off");

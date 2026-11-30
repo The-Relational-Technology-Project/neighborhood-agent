@@ -108,6 +108,20 @@ describe("neighborhood-api adapter", () => {
     expect(recs[0]).toMatchObject({ kind: "event", date: "2026-12-01", start: "2026-12-01T18:00:00", location: "Black Bird, Irving St", tags: ["literary"] });
     expect(recs[1].kind).toBe("group");
   });
+
+  it("reads dreams and plans as proposals, with what each is waiting on", () => {
+    const c = ctx({ id: "send-it", name: "SEND IT!" });
+    const dream = { id: "dream_sendit_surf", name: "Surf lessons for grown-ups", description: "Four mornings at Ocean Beach.", category: ["send-it"], status: "gathering", seeking: { summary: "12 neighbors who would sign up", goal: 12, unit: "neighbors who would sign up", by: "2026-12-20", backed: 9 }, ways_in: ["Count me in", "Lend gear or a space"], dreamer: { name: "Josh" }, shared: { date: "2026-11-30", at: "SEND IT!" }, url: "https://x/#/p/surf" };
+    const plan = { id: "plan_sendit_ocean", name: "Ocean safety for parents", status: "in_motion", seeking: { goal: 20, unit: "interested parents", by: "2027-01-31", backed: 23 } };
+    const said = { id: "drm_books", name: "Second Century Books", description: "One bookshelf in a cafe, then a second.", status: "shared", dreamer: { name: "Yongbin" }, seeking: { summary: "a cafe or gallery for shelf one, and co-conspirators." }, shared: { date: "2026-10-09", at: "the Sunset Neighborhood Build-a-thon" } };
+    const recs = neighborhoodApiAdapter.normalize({ dreams: [dream, said], plans: [plan] }, c);
+    expect(recs.map((r) => r.kind)).toEqual(["proposal", "proposal", "proposal"]);
+    const d = recs.find((r) => r.id === "send-it:dreams:dream_sendit_surf")!;
+    expect(d.text).toBe("Four mornings at Ocean Beach. Needs 12 neighbors who would sign up by 2026-12-20; 9 in so far. Ways in: Count me in, Lend gear or a space. Shared by Josh at SEND IT! on 2026-11-30. Type: send-it.");
+    expect(d).toMatchObject({ url: "https://x/#/p/surf", date: "2026-11-30", tags: ["send-it", "dream", "gathering"] });
+    expect(recs.find((r) => r.id === "send-it:dreams:drm_books")!.text).toBe("One bookshelf in a cafe, then a second. Looking for a cafe or gallery for shelf one, and co-conspirators. Shared by Yongbin at the Sunset Neighborhood Build-a-thon on 2026-10-09.");
+    expect(recs.find((r) => r.id === "send-it:plans:plan_sendit_ocean")).toMatchObject({ text: "Reached its number: 23 of 20 interested parents.", tags: ["plan", "in_motion"] });
+  });
 });
 
 describe("injection scanner", () => {

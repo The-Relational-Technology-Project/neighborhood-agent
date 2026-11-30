@@ -147,7 +147,7 @@ Not a developer? [docs/REMIX.md](docs/REMIX.md) is the half-page version: start 
 
 The fork test in this repo (`fixtures/elsewhere/`, used by `npm test`) is a complete data repo for a fictional neighborhood. It runs against the same code with only `DATA_REPO` changed.
 
-1. Create a new data repo. Copy the structure of [outer-sunset](https://github.com/The-Relational-Technology-Project/outer-sunset) or of `fixtures/elsewhere/`: `place.md`, `STEWARDS.md`, `sources.yml`, `people.yml`, `places.yml`, `resources.yml`, `constituents/`, `events/`, `proposals/`, `corrections/`, `archive/`, `knowers/`, `knowledge/`, `log/questions.md`, and `blocks/` if the place wants notes pinned block by block.
+1. Create a new data repo. Copy the structure of [outer-sunset](https://github.com/The-Relational-Technology-Project/outer-sunset) or of `fixtures/elsewhere/`: `place.md`, `STEWARDS.md`, `sources.yml`, `people.yml`, `places.yml`, `resources.yml`, `constituents/`, `events/`, `proposals/`, `dreams/` (optional: dreams shared at gatherings, as Neighborhood API JSON), `corrections/`, `archive/`, `knowers/`, `knowledge/`, `log/questions.md`, and `blocks/` if the place wants notes pinned block by block.
 2. Write `place.md` in your own words. Name your constituents. List your sources; for each one, pick an adapter that fits (`supabase-rest`, `ics`, `llm-txt`, `neighborhood-api`) or add a new one in `src/adapters/` (one file, `fetch` and `normalize`, registered in `registry.ts`).
 3. Set `DATA_REPO` to your repo and run `npm run index`. Fix what's red.
 4. Install a GitHub App on your data repo and deploy.

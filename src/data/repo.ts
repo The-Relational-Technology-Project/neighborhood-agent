@@ -33,6 +33,25 @@ async function listMd(dir: string): Promise<string[]> {
   }
 }
 
+/** dreams/*.json: each file is a Neighborhood API dreams list, `{ meta, dreams: [...] }` or a bare array. */
+async function readDreams(dir: string, loadErrors: string[]): Promise<DataRepo["dreams"]> {
+  const out: DataRepo["dreams"] = [];
+  let names: string[] = [];
+  try { names = (await fs.readdir(dir)).filter((n) => n.endsWith(".json")).sort(); } catch { return out; }
+  for (const file of names) {
+    try {
+      const doc = JSON.parse(await readText(path.join(dir, file))) as unknown;
+      const body = (Array.isArray(doc) ? { dreams: doc } : doc) as { meta?: Record<string, unknown>; dreams?: unknown };
+      const items = (Array.isArray(body?.dreams) ? body.dreams : []).filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && Boolean((x as Record<string, unknown>).name));
+      out.push({ file, meta: body?.meta ?? {}, items });
+    } catch (err) {
+      console.warn(`[repo] could not parse dreams/${file}:`, (err as Error).message);
+      loadErrors.push(`dreams/${file}: ${(err as Error).message.split("\n")[0]}`);
+    }
+  }
+  return out;
+}
+
 async function readDocs(dir: string): Promise<FrontmatterDoc[]> {
   const out: FrontmatterDoc[] = [];
   for (const name of await listMd(dir)) {
@@ -249,6 +268,7 @@ export async function loadRepo(root: string): Promise<DataRepo> {
     loadErrors,
     events: await readDocs(path.join(root, "events")),
     proposals: await readDocs(path.join(root, "proposals")),
+    dreams: await readDreams(path.join(root, "dreams"), loadErrors),
     corrections,
     archive: await readDocs(path.join(root, "archive")),
     suggestions: await readDocs(path.join(root, "suggestions")),
