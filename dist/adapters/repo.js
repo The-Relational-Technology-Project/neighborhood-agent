@@ -1,4 +1,5 @@
 import { slug, sourceRef } from "./types.js";
+import { wishRecord } from "./neighborhood-api.js";
 /** Split a note on its "## " headings. */
 export function splitSections(body) {
     const chunks = body.split(/^## +(.+?)\s*$/m);
@@ -64,6 +65,12 @@ export const repoAdapter = {
                 tags: ["proposal", String(d.status ?? "open")],
                 extra: d,
             });
+        }
+        // Dreams the place keeps itself, e.g. the ones shared at a gathering. Same shape as a feed's /dreams.
+        for (const f of repo.dreams ?? []) {
+            const page = f.meta.url ? String(f.meta.url) : undefined;
+            for (const item of f.items)
+                out.push(wishRecord(item, "dreams", src, ctx.fetchedAt, "repo:dreams", page ?? link(`dreams/${f.file}`, "/proposals")));
         }
         for (const c of repo.corrections) {
             out.push({

@@ -216,6 +216,8 @@ export interface DataRepo {
   doors: Door[];
   events: FrontmatterDoc[];
   proposals: FrontmatterDoc[];
+  /** Dreams the place keeps itself (dreams/*.json), in the Neighborhood API Dream shape. */
+  dreams: Array<{ file: string; meta: Record<string, unknown>; items: Record<string, unknown>[] }>;
   corrections: Correction[];
   archive: FrontmatterDoc[];
   /** Sources neighbors suggested, with the stewards' decisions. Shown, never used for answers. */

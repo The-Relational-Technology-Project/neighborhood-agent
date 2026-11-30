@@ -76,6 +76,10 @@ export const neighborhoodApiAdapter: Adapter = {
     const out: NRecord[] = [];
     for (const [coll, kind] of COLLECTIONS) {
       for (const item of data[coll] ?? []) {
+        if (coll === "dreams" || coll === "plans") {
+          out.push(wishRecord(item, coll, src, ctx.fetchedAt));
+          continue;
+        }
         if (coll === "menus" || coll === "news_items") {
           out.push(coll === "menus" ? menuRecord(item, src, ctx.fetchedAt) : newsRecord(item, src, ctx.fetchedAt));
           continue;
@@ -91,7 +95,7 @@ export const neighborhoodApiAdapter: Adapter = {
           id: `${src.id}:${coll}:${String(item.id ?? item.name)}`,
           kind,
           title: String(item.name ?? item.title ?? ""),
-          text: [item.description ? String(item.description) : "", seekingLine(item), category.length ? `Type: ${category.join(", ")}.` : "", item.cost ? `Cost: ${String(item.cost)}.` : ""].filter(Boolean).join(" "),
+          text: [item.description ? String(item.description) : "", category.length ? `Type: ${category.join(", ")}.` : "", item.cost ? `Cost: ${String(item.cost)}.` : ""].filter(Boolean).join(" "),
           date: start ? start.slice(0, 10) : undefined,
           start,
           end,
@@ -109,22 +113,50 @@ export const neighborhoodApiAdapter: Adapter = {
 };
 
 /**
- * A dream or a plan can say what it is waiting on: how many neighbors, of what kind, by when, and how
- * many are in so far. That is the whole point of a threshold project, so it goes in the text Knowy reads.
+ * A dream or a plan, in the spec's Dream shape (schema/dream.json in the neighborhood-api repo).
+ * What it is waiting on is the whole point of it, so that goes in the text Knowy reads: a number
+ * of neighbors by a date, or a plain "looking for". Also who shared it, and where.
  */
-function seekingLine(item: Record<string, unknown>): string {
+export function wishLine(item: Record<string, unknown>): string {
   const s = item.seeking as Record<string, unknown> | undefined;
-  const who = (item.organizer as Record<string, unknown> | undefined)?.name;
+  const who = ((item.dreamer ?? item.organizer) as Record<string, unknown> | undefined)?.name;
+  const shared = item.shared as Record<string, unknown> | undefined;
   const ways = Array.isArray(item.ways_in) ? item.ways_in.map(String) : [];
+  const made = ["in_motion", "happening", "sent", "live"].includes(str(item.status));
   const parts: string[] = [];
   if (s && Number(s.goal) > 0) {
-    const by = s.by ? ` by ${String(s.by)}` : "";
+    const by = s.by ? ` by ${str(s.by)}` : "";
     const backed = s.backed === undefined || s.backed === null ? "" : `; ${Number(s.backed)} in so far`;
-    parts.push(item.status === "sent" || item.status === "live" ? `Reached its number: ${Number(s.backed ?? s.goal)} of ${Number(s.goal)} ${str(s.unit)}.` : `Needs ${Number(s.goal)} ${str(s.unit)}${by}${backed}.`.replace(/\s+/g, " "));
+    parts.push(made ? `Reached its number: ${Number(s.backed ?? s.goal)} of ${Number(s.goal)} ${str(s.unit)}.` : `Needs ${Number(s.goal)} ${str(s.unit)}${by}${backed}.`);
+  } else if (s?.summary) {
+    parts.push(`Looking for ${str(s.summary).replace(/[.\s]+$/, "")}.`);
   }
   if (ways.length) parts.push(`Ways in: ${ways.join(", ")}.`);
-  if (who) parts.push(`Floated by ${String(who)}.`);
+  if (who || shared?.at || shared?.date) {
+    parts.push(`Shared${who ? ` by ${str(who)}` : ""}${shared?.at ? ` at ${str(shared.at)}` : ""}${shared?.date ? ` on ${str(shared.date)}` : ""}.`);
+  }
   return parts.join(" ");
+}
+
+/** One dream or plan as a proposal record. `idBase` and `fallbackUrl` let the place's own repo file dreams too. */
+export function wishRecord(item: Record<string, unknown>, coll: "dreams" | "plans", src: NRecord["source"], fetchedAt: string, idBase = `${src.id}:${coll}`, fallbackUrl = src.url): NRecord {
+  const category = cats(item);
+  const loc = item.location as Record<string, unknown> | undefined;
+  const shared = item.shared as Record<string, unknown> | undefined;
+  const status = str(item.status);
+  return {
+    id: `${idBase}:${str(item.id ?? item.name)}`,
+    kind: "proposal",
+    title: str(item.name ?? item.title),
+    text: [str(item.description), wishLine(item), category.length ? `Type: ${category.join(", ")}.` : ""].filter(Boolean).join(" "),
+    date: shared?.date ? str(shared.date).slice(0, 10) : undefined,
+    location: loc ? [loc.name, loc.address].filter(Boolean).map(String).join(", ") || undefined : undefined,
+    url: item.url ? str(item.url) : fallbackUrl,
+    source: src,
+    fetched_at: fetchedAt,
+    tags: [...category, coll === "dreams" ? "dream" : "plan", ...(status ? [status] : [])],
+    extra: item,
+  };
 }
 
 function str(v: unknown): string {
