@@ -1,0 +1,40 @@
+# The landing page for someone who just arrived: /welcome on your site.
+# A neighbor types their cross streets, taps a few bubbles, and gets a short plan: what's on today,
+# tomorrow and this week, how to reach the host on their block, where neighbors hang out, and groups
+# to try. No AI runs on that page; it reads the same notes and calendars Knowy does.
+# Stewards edit this file to change the page. welcome.md is the spirit; this is the settings.
+#
+# Fields
+#   intro          one or two lines under the page's title
+#   first_door     the group every plan names first, by its name in doors.yml
+#   interests      the bubbles. id (short, lowercase), label, size (1 small to 3 big),
+#                  groups (named first; the name as it is in doors.yml or on your community guide),
+#                  search (words to look for in groups, resources and this week's events)
+#   hangout_tags   places.yml tags that count as somewhere to hang out
+#   hangout_recs   categories in recs/ to show as "neighbors also spoke well of"
+#   host           how to reach the host on their block. Never a name: the link does the reaching
+#   invitation     the one small thing we ask a new neighbor to consider (from welcome.md)
+#   follow_up      the words next to the "say hello" box. A steward writes one personal note.
+
+# Everything below is optional. With none of it, the bubbles are made from the kinds of groups your
+# notes already hold. Uncomment and edit.
+
+# intro: Just landed? Tell us your cross streets and tap what sounds like you.
+# first_door: The Social Club
+# interests:
+#   - id: gardens
+#     label: Gardens & trees
+#     size: 2
+#     groups: [Community Garden]
+#     search: [garden, volunteer]
+# hangout_tags: [coffee, books, library, park, garden]
+# hangout_recs: [Cafes]
+# host:
+#   title: A host on your block
+#   text: How a neighbor reaches the host on their block, without a name being shown.
+#   url: https://example.org/map
+#   link_label: Find my block
+# invitation:
+#   title: One small invitation
+#   text: The one small thing you ask a new neighbor to consider.
+# follow_up: A neighbor who helps look after this page can write to me once to say hello.

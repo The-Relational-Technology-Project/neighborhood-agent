@@ -8,7 +8,7 @@ import { drafts, makeDraft, signDraft, verifyDraft } from "./agent/drafts.js";
 import { ALLOWED_UPLOAD, MAX_UPLOAD_BYTES } from "./agent/suggest.js";
 import { RESTING } from "./agent/agent.js";
 import { verifyWebhook } from "./github/app.js";
-import { emailConfigured, emailStewards, stewardAddresses } from "./notify/email.js";
+import { emailConfigured, emailStewards, sendEmail, stewardAddresses } from "./notify/email.js";
 import { isoWeek } from "./agent/questionlog.js";
 import { getVitalSigns } from "./vitals/index.js";
 import { sweepingForBlocks } from "./blocks/sweeping.js";
@@ -18,6 +18,8 @@ import { RateLimiter } from "./agent/budget.js";
 import { chatScript } from "./web/chat.js";
 import { swScript } from "./web/sw.js";
 import { askCard, registerCommons, relayOn } from "./knowers/routes.js";
+import { buildPlan, interestsFor, planText } from "./welcome/plan.js";
+import { planHref, welcomePage } from "./web/welcome.js";
 import { aboutPage, contactPage, correctPage, homePage, proposalsPage, sourcesPage, stewardsPage, vitalLine } from "./web/pages.js";
 export function createApp(state) {
     const app = new Hono();
@@ -101,6 +103,72 @@ export function createApp(state) {
             console.error("[contact]", err);
             return c.html(contactPage(state, mode, { error: "That didn't go through. Try again in a little while." }));
         }
+    });
+    /*
+     * The landing page for a new neighbor: cross streets and a few picks in, a short plan out. No model
+     * runs and nothing is stored. The email step sends that plan once; a neighbor's address reaches the
+     * stewards only when they tick the box asking for a hello, and then only by email.
+     */
+    const welcomeSends = new RateLimiter(4, 60 * 60 * 1000);
+    const picksOf = (raw) => [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter((v) => /^[a-z0-9-]{1,40}$/.test(v)))].slice(0, 6);
+    const siteName = () => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
+    const placeName = () => state.repo.placeMd.match(/^#\s+(.+)$/m)?.[1] ?? "the neighborhood";
+    app.get("/welcome", async (c) => {
+        const where = (c.req.query("where") ?? "").slice(0, 200);
+        const picked = picksOf(c.req.queries("i") ?? []);
+        const interests = interestsFor(state.repo, state.index);
+        const plan = where.trim() ? await buildPlan(state, { where, interests: picked }) : undefined;
+        return c.html(welcomePage(state, interests, plan, picked, { canEmail: Boolean(state.cfg.email.apiKey) }), 200, { "cache-control": "no-store" });
+    });
+    app.post("/welcome/send", async (c) => {
+        const form = await c.req.parseBody();
+        const where = String(form.where ?? "").slice(0, 200);
+        const picked = picksOf([String(form.i ?? "")]);
+        const interests = interestsFor(state.repo, state.index);
+        const plan = await buildPlan(state, { where, interests: picked });
+        const page = (result) => c.html(welcomePage(state, interests, plan, picked, { canEmail: Boolean(state.cfg.email.apiKey), result }), 200, { "cache-control": "no-store" });
+        if (!plan.found)
+            return c.redirect(planHref(where, picked));
+        if (String(form.website ?? ""))
+            return page({ ok: "Sent. Check your inbox." });
+        const email = String(form.email ?? "").trim().slice(0, 200);
+        const name = String(form.name ?? "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60);
+        const hello = String(form.hello ?? "") === "yes";
+        if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(email))
+            return page({ error: "That email doesn't look right. Check it and try again." });
+        if (!state.cfg.email.apiKey)
+            return page({ error: "Email isn't set up here yet. Bookmark this page instead; the link holds your plan." });
+        if (!welcomeSends.allow("welcome:" + clientIp(c)) || !welcomeSends.allow("welcome:" + email.toLowerCase()))
+            return page({ error: "That's a few in a row. Try again in an hour, or bookmark this page; the link holds your plan." });
+        const planUrl = siteBase(c) + planHref(where, picked);
+        try {
+            await sendEmail(state.cfg, { to: email, subject: `Your first week in ${placeName().replace(/^The /, "the ")}`, text: `${name ? `Hi ${name},\n\n` : ""}${planText(plan, { siteName: siteName(), placeName: placeName(), planUrl, followUp: hello && emailConfigured(state.cfg, state.repo) })}`, replyTo: stewardAddresses(state.cfg, state.repo) });
+        }
+        catch (err) {
+            console.error("[welcome] plan email", err);
+            return page({ error: "That didn't go through. Try again in a little while, or bookmark this page; the link holds your plan." });
+        }
+        let told = false;
+        if (hello && emailConfigured(state.cfg, state.repo)) {
+            try {
+                await emailStewards(state.cfg, state.repo, {
+                    subject: `A new neighbor near ${plan.label} would like a hello`,
+                    text: [
+                        `Someone new near ${plan.label} asked ${siteName()} for a welcome plan and ticked the box to hear from a neighbor.`, "",
+                        `Name: ${name || "(not given)"}`, `Email: ${email}`, `Near: ${plan.label}${plan.blockId ? ` (block ${plan.blockId})` : ""}`,
+                        `Picked: ${plan.interests.map((i) => i.label).join(", ") || "(nothing)"}`, `Their plan: ${planUrl}`, "",
+                        "Reply to this email to write to them; it goes straight to their address. One short, personal note is the whole follow-up: say hello, and if a neighbor on their block is hosting, offer to introduce them.", "",
+                        `${siteName()} did not keep their address. It is only in this email. The email is typed, not verified.`,
+                    ].join("\n"),
+                    replyTo: email,
+                });
+                told = true;
+            }
+            catch (err) {
+                console.error("[welcome] steward email", err);
+            }
+        }
+        return page({ ok: told ? "Sent. Check your inbox. A neighbor will write to say hello." : "Sent. Check your inbox." });
     });
     /* The place pack: the neighborhood's public data for other tools (see src/place/pack.ts). */
     const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, mcp-protocol-version, mcp-session-id, accept", "access-control-max-age": "86400" };

@@ -87,6 +87,16 @@ A place can pin what it knows to the map. The data repo's `blocks/` folder holds
 
 There is no geocoder and no outside call: the lookup matches street names against the grid the data repo carries, so it works for any place that lists its blocks. Pinned notes are also in the search index (kind `block-note`); photographs are left out of a general search so a street name still finds this week's events. A place with no `blocks/` folder loses nothing. Code: `src/blocks/geo.ts`.
 
+## Landing here: the welcome page
+
+`/welcome` is a page for someone who just arrived, made to sit behind a QR code on a card. They type their cross streets (never a house number), tap a few interest bubbles, and get a short plan: what is on today, tomorrow and this week (closest first), how to reach the host on their block, places to hang out (nearest first, plus what neighbors recommended), and groups for what they picked. No model runs, so it is instant and costs nothing.
+
+- **The plan's address holds the plan** (`/welcome?where=46th+and+Judah&i=ocean,kids`), so it can be bookmarked or sent on. Nothing is stored.
+- **Email is one step, once.** "Send me my plan" emails that plan as plain text. If the neighbor leaves the "a neighbor can write to say hello" box ticked, the stewards also get one email with the address as reply-to, the block, and the picks, so a person can follow up. The address lives in that email and nowhere else. Four sends an hour per person; a hidden field catches bots.
+- **The place sets it up** in `welcome.yml` in the data repo: the bubbles (`interests`, each with groups to name first and words to search), `hangout_tags` and `hangout_recs`, `first_door`, the `host` text and link (a name is never shown; the link does the reaching), the `invitation`, and the words by the box. With no `welcome.yml`, the bubbles are made from the kinds of groups the notes already hold.
+
+Code: `src/welcome/plan.ts` (the plan, and its plain-text form), `src/web/welcome.ts` (the page).
+
 ## Run it
 
 You need Node 22 and git.

@@ -191,6 +191,25 @@ export async function repoSha(root) {
         }
     }
 }
+/** welcome.yml: one mapping of settings for the landing page. A bad file is reported and ignored. */
+function parseWelcome(text, errors) {
+    if (!text.trim())
+        return {};
+    try {
+        const doc = YAML.parse(text);
+        if (!doc || typeof doc !== "object" || Array.isArray(doc))
+            return {};
+        const interests = (Array.isArray(doc.interests) ? doc.interests : []).filter((i) => i && i.id && i.label).map((i) => ({
+            id: String(i.id).toLowerCase().replace(/[^a-z0-9-]+/g, "-"), label: String(i.label), size: Math.min(3, Math.max(1, Number(i.size) || 2)),
+            search: Array.isArray(i.search) ? i.search.map(String) : [], groups: Array.isArray(i.groups) ? i.groups.map(String) : [],
+        }));
+        return { ...doc, interests, hangout_tags: Array.isArray(doc.hangout_tags) ? doc.hangout_tags.map((t) => String(t).toLowerCase()) : undefined, hangout_recs: Array.isArray(doc.hangout_recs) ? doc.hangout_recs.map(String) : undefined };
+    }
+    catch (err) {
+        errors.push(`welcome.yml: ${err.message.split("\n")[0]}`);
+        return {};
+    }
+}
 export async function loadRepo(root) {
     const loadErrors = [];
     const placeMd = await readText(path.join(root, "place.md"));
@@ -277,6 +296,7 @@ export async function loadRepo(root) {
         placeMd,
         stewardsMd: await readText(path.join(root, "STEWARDS.md")),
         welcomeMd: await readText(path.join(root, "welcome.md")),
+        welcome: parseWelcome(await readText(path.join(root, "welcome.yml")), loadErrors),
         readmeMd: await readText(path.join(root, "README.md")),
         sources,
         constituents,

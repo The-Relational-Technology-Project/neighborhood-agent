@@ -1,0 +1,130 @@
+/**
+ * The landing page for someone who just arrived (/welcome): cross streets and a few bubbles in, a
+ * short plan out. No AI runs here and nothing is kept. The plan's address carries the streets and
+ * the picks, so it can be bookmarked or sent on; the email step sends that same plan once.
+ */
+import type { AppState } from "../state.js";
+import type { WelcomeInterest } from "../data/types.js";
+import type { PlanEvent, PlanGroup, PlanSpot, WelcomePlan } from "../welcome/plan.js";
+import { esc } from "./html.js";
+import { shell } from "./pages.js";
+
+const STYLE = `<style>
+.wel-form{max-width:640px}
+.bubbles{border:0;padding:0;margin:22px 0 6px;min-width:0}
+.bubbles legend{font-family:var(--display);font-weight:600;font-size:14px;color:var(--quiet);padding:0;margin-bottom:10px}
+.bubwrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;padding:8px 0 14px}
+.bub{--d:104px;position:relative;width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;text-align:center;margin:-3px 0;padding:10px;cursor:pointer;
+  font-family:var(--display);font-weight:600;font-size:14.5px;line-height:1.15;color:var(--ink);background:var(--amber-soft);border:2px solid transparent;
+  transition:transform .15s ease,background .15s ease,box-shadow .15s ease;animation:bob 6s ease-in-out infinite;user-select:none;-webkit-user-select:none}
+.bub.s1{--d:86px;font-size:13px}.bub.s3{--d:124px;font-size:16px}
+.bub:nth-child(4n+2){background:var(--sky-soft);animation-delay:-1.5s}
+.bub:nth-child(4n+3){background:var(--sand);animation-delay:-3s;margin-top:14px}
+.bub:nth-child(4n){background:#fbe3d6;animation-delay:-4.5s}
+.bub:nth-child(5n+1){margin-top:-12px}
+.bub input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+.bub:hover{transform:scale(1.05)}
+.bub:has(input:checked){background:var(--sun);border-color:var(--amber-ink);box-shadow:0 4px 0 var(--amber);transform:scale(1.08);animation-play-state:paused}
+.bub:has(input:focus-visible){outline:3px solid var(--sky-ink);outline-offset:2px}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@media (prefers-reduced-motion:reduce){.bub{animation:none}}
+.wel h2{margin-top:30px}
+.wel h2 small{font-family:var(--body);font-weight:400;font-size:14px;color:var(--quiet)}
+.evs,.spots{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.evs li,.spots li{background:var(--card);border:1.5px solid var(--rule);border-radius:14px;padding:10px 14px;margin:0}
+.evs b.t{font-family:var(--display);font-weight:600;color:var(--amber-ink);margin-right:6px;white-space:nowrap}
+.evs small,.spots small{display:block;color:var(--quiet);font-size:13.5px;line-height:1.45}
+.spots b{font-family:var(--display);font-weight:600}
+.hostcard{background:var(--sky-soft);border-color:var(--sky)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.chips span{font-family:var(--display);font-weight:600;font-size:13px;background:var(--sun);border-radius:999px;padding:4px 12px}
+.check{display:flex;gap:10px;align-items:flex-start;font-family:var(--body);font-weight:400;font-size:15px;color:var(--ink);margin:14px 0 0}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--amber);flex:0 0 auto}
+.hp{position:absolute;left:-9999px}
+@media print{.bar,.side,.scrim,.noprint{display:none!important}main{padding:0}}
+</style>`;
+
+const placeOfState = (state: AppState) => (state.repo.placeMd.match(/^#\s+(.+)$/m)?.[1] ?? "the neighborhood").replace(/^The /, "the ");
+const siteOf = (state: AppState) => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
+
+export function planHref(where: string, interests: string[]): string {
+  const q = new URLSearchParams();
+  if (where) q.set("where", where);
+  if (interests.length) q.set("i", interests.join(","));
+  return `/welcome${q.size ? `?${q}` : ""}`;
+}
+
+function example(state: AppState): string {
+  const b = state.repo.blocks[Math.floor(state.repo.blocks.length / 2)];
+  return b && b.streets.length >= 2 ? `${b.streets[0]} and ${b.streets[1]}` : "Your street and the nearest cross street";
+}
+
+function formHtml(state: AppState, interests: WelcomeInterest[], where: string, picked: string[], error?: string): string {
+  const on = new Set(picked);
+  return `<form method="get" action="/welcome" class="wel-form">
+${error ? `<p class="err">${esc(error)}</p>` : ""}
+<label for="w-where">Your cross streets <small>(no house number)</small></label>
+<input type="text" id="w-where" name="where" maxlength="200" required value="${esc(where)}" placeholder="${esc(example(state))}" autocomplete="off" enterkeyhint="go">
+${interests.length ? `<fieldset class="bubbles"><legend>Tap what sounds like you. Skip it if you'd rather.</legend>
+<div class="bubwrap">${interests.map((i) => `<label class="bub s${i.size ?? 2}"><input type="checkbox" name="i" value="${esc(i.id)}"${on.has(i.id) ? " checked" : ""}><span>${esc(i.label)}</span></label>`).join("")}</div></fieldset>` : ""}
+<p style="margin:14px 0 0"><button type="submit">Make my plan</button></p>
+</form>`;
+}
+
+const evItem = (e: PlanEvent) => `<li><b class="t">${esc(e.when)}</b><a href="${esc(e.url)}">${esc(e.title)}</a><small>${esc([e.location, e.far].filter(Boolean).join(" · "))}${e.location || e.far ? " · " : ""}${esc(e.source)}</small></li>`;
+const evList = (title: string, list: PlanEvent[], empty?: string) => (list.length ? `<h2>${esc(title)}</h2><ul class="evs">${list.map(evItem).join("")}</ul>` : empty ? `<h2>${esc(title)}</h2><p>${empty}</p>` : "");
+const spotItem = (s: PlanSpot) => `<li><b>${s.url ? `<a href="${esc(s.url)}">${esc(s.name)}</a>` : esc(s.name)}</b>${s.far ? ` <small style="display:inline">· ${esc(s.far)}</small>` : ""}<small>${esc(s.what)}${s.where && !s.far ? ` · ${esc(s.where)}` : ""}</small></li>`;
+const groupItem = (g: PlanGroup) => `<li><b>${g.url ? `<a href="${esc(g.url)}">${esc(g.name)}</a>` : esc(g.name)}</b><small>${esc(g.what)}${g.how ? ` ${esc(g.how)}` : ""}</small></li>`;
+const paras = (text: string) => text.trim().split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join("");
+
+export interface WelcomeOpts { canEmail: boolean; result?: { ok?: string; error?: string }; eventsUrl?: string }
+
+export function welcomePage(state: AppState, interests: WelcomeInterest[], plan: WelcomePlan | undefined, picked: string[], opts: WelcomeOpts): string {
+  const cfg = state.repo.welcome;
+  const place = placeOfState(state);
+  if (!plan || !plan.found) {
+    const body = `<div class="wel">
+<p class="stamp">New here?</p>
+<h1>Welcome to ${esc(place)}</h1>
+<p class="sub">${esc(cfg.intro ?? "Tell us your cross streets and what you're into. You'll get a short plan: what's on this week, how to meet the people on your block, where neighbors hang out, and a few groups to try.")}</p>
+${formHtml(state, interests, plan?.asked ?? "", picked, plan ? `Couldn't place "${plan.asked}". ${plan.hint ?? ""} Try a corner, like ${example(state)}.` : undefined)}
+<p class="note">Nothing you type here is kept. Your streets and picks only make the page.</p>
+</div>`;
+    return shell(state, "/welcome", "Welcome", body, STYLE);
+  }
+  const labels = plan.interests.map((i) => i.label);
+  const anyEvents = plan.today.length || plan.tomorrow.length || plan.week.length;
+  const groups = `${plan.first ? `<ul class="spots">${groupItem(plan.first)}</ul>` : ""}
+${plan.interests.filter((i) => i.groups.length || i.events.length).map((i) => `<h3>For ${esc(i.label.toLowerCase())}</h3><ul class="spots">${i.groups.map(groupItem).join("")}</ul>${i.events.length ? `<ul class="evs" style="margin-top:8px">${i.events.map(evItem).join("")}</ul>` : ""}`).join("")}
+${plan.doors.length ? `<h3>Glad to meet someone new</h3><ul class="spots">${plan.doors.map(groupItem).join("")}</ul>` : ""}`;
+  const emailCard = !opts.canEmail ? "" : opts.result?.ok
+    ? `<div class="card noprint" id="send"><p class="ok" style="margin:0"><b>${esc(opts.result.ok)}</b></p></div>`
+    : `<form method="post" action="/welcome/send#send" class="card noprint" id="send">
+<b class="k">Keep this plan</b>
+${opts.result?.error ? `<p class="err">${esc(opts.result.error)}</p>` : ""}
+<input type="hidden" name="where" value="${esc(plan.asked)}"><input type="hidden" name="i" value="${esc(picked.join(","))}">
+<label for="w-email">Your email</label><input type="email" id="w-email" name="email" maxlength="200" required autocomplete="email" placeholder="you@example.com">
+<label for="w-name">First name <small>(optional)</small></label><input type="text" id="w-name" name="name" maxlength="60" autocomplete="given-name">
+<label class="check"><input type="checkbox" name="hello" value="yes" checked><span>${esc(cfg.follow_up ?? "A neighbor who looks after this page can write to me once to say hello.")}</span></label>
+<input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<p style="margin:16px 0 0"><button type="submit">Send me my plan</button></p>
+<p style="margin:10px 0 0"><small>${esc(siteOf(state))} sends the plan and does not keep your address. If you tick the box, your address goes to the stewards by email so one of them can write, and nowhere else.</small></p>
+</form>`;
+  const body = `<div class="wel">
+<p class="stamp">Your plan</p>
+<h1>Welcome to ${esc(plan.label)}</h1>
+${labels.length ? `<div class="chips">${labels.map((l) => `<span>${esc(l)}</span>`).join("")}</div>` : ""}
+${plan.about.map((a) => `<p class="sub" style="margin-bottom:8px">${esc(a)}</p>`).join("")}
+${plan.sweeping.length ? `<p><small>${plan.sweeping.map(esc).join("<br>")}</small></p>` : ""}
+${anyEvents ? `${evList("Today", plan.today, "Nothing more on the calendars today.")}${evList("Tomorrow", plan.tomorrow)}${evList("This week", plan.week)}` : `<h2>This week</h2><p>Nothing is on the calendars for the next few days.</p>`}
+${plan.host ? `<h2>${esc(plan.host.title)}</h2><div class="card hostcard">${paras(plan.host.text)}${plan.host.url ? `<p style="margin-bottom:0"><a class="btn" href="${esc(plan.host.url)}">${esc(plan.host.linkLabel)}</a></p>` : ""}</div>` : ""}
+${plan.hangouts.length ? `<h2>Places to hang out <small>nearest first</small></h2><ul class="spots">${plan.hangouts.map(spotItem).join("")}</ul>` : ""}
+${plan.picks.length ? `<h3>Neighbors also spoke well of</h3><ul class="spots">${plan.picks.map(spotItem).join("")}</ul>${plan.picksFrom ? `<p><small>From ${esc(plan.picksFrom)}: neighbors' own experiences, not endorsements.</small></p>` : ""}` : ""}
+${plan.first || plan.interests.length || plan.doors.length ? `<h2>Groups to join</h2>${groups}` : ""}
+${plan.invitation ? `<h2>${esc(plan.invitation.title)}</h2><div class="note">${paras(plan.invitation.text)}</div>` : ""}
+${emailCard}
+<p class="noprint"><a href="${esc(planHref("", picked))}">Change my streets or picks</a> · <a href="/">Ask ${esc(siteOf(state))} anything</a></p>
+<p><small>From public calendars and the neighborhood's own notes, read just now. Times move; the link on each line is the last word. ${plan.aboutSources ? esc(plan.aboutSources) : ""}</small></p>
+</div>`;
+  return shell(state, "/welcome", `Welcome to ${plan.label}`, body, `${STYLE}<meta name="robots" content="noindex">`);
+}

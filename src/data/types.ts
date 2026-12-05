@@ -129,6 +129,37 @@ export interface Door {
   confirmed?: string;
 }
 
+/** One bubble on the welcome page (welcome.yml `interests`). */
+export interface WelcomeInterest {
+  id: string;
+  label: string;
+  /** 1 to 3: how big the bubble is drawn. */
+  size?: number;
+  /** Words to look for in the place's groups, resources and events. */
+  search?: string[];
+  /** Groups to name first, by the name the notes use. */
+  groups?: string[];
+}
+
+/** How the place's landing page for new neighbors behaves (welcome.yml). All of it optional. */
+export interface WelcomeConfig {
+  /** One or two lines under the page's title. */
+  intro?: string;
+  interests?: WelcomeInterest[];
+  /** Place tags that count as somewhere to hang out. */
+  hangout_tags?: string[];
+  /** Recommendation categories (recs/) that count as hangouts: "Cafes", "Places to work or sit". */
+  hangout_recs?: string[];
+  /** The group every welcome names first, by its name in doors.yml. */
+  first_door?: string;
+  /** How a neighbor reaches the host on their block: a title, a few plain lines, and the link. */
+  host?: { title?: string; text?: string; url?: string; link_label?: string };
+  /** The one small thing the place asks a new neighbor to consider. */
+  invitation?: { title?: string; text?: string };
+  /** What the follow-up is, in the stewards' words, shown next to the email box. */
+  follow_up?: string;
+}
+
 export interface Resource {
   name: string;
   what: string;
@@ -205,6 +236,8 @@ export interface DataRepo {
   stewardsMd: string;
   /** The place's own welcome for someone who just moved in (welcome.md). Empty when the place has none. */
   welcomeMd: string;
+  /** The landing page's settings (welcome.yml). Empty when the place has none. */
+  welcome: WelcomeConfig;
   readmeMd: string;
   sources: SourceDef[];
   constituents: Constituent[];

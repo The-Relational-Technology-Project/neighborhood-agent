@@ -19,7 +19,7 @@ const CLOSE_M = 1300;
 
 type Point = { lat: number; lng: number };
 
-function placeOf(repo: DataRepo, text?: string): Point | undefined {
+export function placeOf(repo: DataRepo, text?: string): Point | undefined {
   if (!text) return undefined;
   const r = resolveWhere(repo.blocks, text);
   return r.lat !== undefined && r.lng !== undefined ? { lat: r.lat, lng: r.lng } : undefined;
@@ -32,7 +32,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
  * its street address); otherwise the streets named, ignoring a neighborhood name that is also a
  * street ("Sunset Rec Center" is not on Sunset Blvd).
  */
-function eventPoint(repo: DataRepo, places: Array<{ p: DataRepo["places"][number]; at?: Point }>, location?: string): Point | undefined {
+export function eventPoint(repo: DataRepo, places: Array<{ p: DataRepo["places"][number]; at?: Point }>, location?: string): Point | undefined {
   if (!location) return undefined;
   const loc = norm(location);
   const known = places.find((x) => x.at && ((x.p.name && loc.includes(norm(x.p.name))) || (x.p.address && /^\d/.test(x.p.address) && loc.includes(norm(x.p.address.split(/[,(]/)[0])))));
@@ -46,7 +46,7 @@ function eventPoint(repo: DataRepo, places: Array<{ p: DataRepo["places"][number
 }
 
 /** One line per gathering: the same event from two calendars, or a weekly one, shows once, soonest. */
-function oncePerTitle(events: NRecord[]): NRecord[] {
+export function oncePerTitle(events: NRecord[]): NRecord[] {
   const seen = new Set<string>();
   const kept: NRecord[] = [];
   for (const r of events) {
@@ -62,7 +62,7 @@ function oncePerTitle(events: NRecord[]): NRecord[] {
 
 const STOP = new Set(["a", "an", "the", "my", "our", "i", "have", "with", "and", "like", "love", "into"]);
 
-function plusDays(day: string, n: number): string {
+export function plusDays(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);

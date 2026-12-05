@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { FIXTURE, loadFixture, tmpCache } from "./helpers.js";
+import { buildPlan, interestsFor, planText } from "../src/welcome/plan.js";
+
+describe("the landing page for a new neighbor", () => {
+  it("makes bubbles from the notes' own groups when the place wrote no settings", async () => {
+    const { repo, index } = await loadFixture();
+    expect(repo.welcome.interests ?? []).toEqual([]);
+    const bubbles = interestsFor(repo, index);
+    for (const b of bubbles) { expect(b.id).toMatch(/^[a-z0-9-]+$/); expect(b.groups?.length).toBeGreaterThan(0); }
+  });
+
+  it("builds a plan from a block, and says so plainly when it can't place the streets", async () => {
+    const { repo, index } = await loadFixture();
+    const lost = await buildPlan({ repo, index }, { where: "Nowhere Street and Nothing Avenue" });
+    expect(lost.found).toBe(false);
+    if (!repo.blocks.length) return;
+    const b = repo.blocks[0];
+    const picked = interestsFor(repo, index).slice(0, 1).map((i) => i.id);
+    const plan = await buildPlan({ repo, index }, { where: b.id, interests: picked });
+    expect(plan.found).toBe(true);
+    expect(plan.label).toBe(b.name);
+    expect(plan.interests.map((i) => i.id)).toEqual(picked);
+    const text = planText(plan, { siteName: "Agent", placeName: "Elsewhere", planUrl: "https://x.org/welcome?where=a", followUp: false });
+    expect(text).toContain("https://x.org/welcome?where=a");
+    expect(text).toContain("did not keep your address");
+    expect(text).toContain("nobody will write");
+  });
+
+  it("serves the page, sends the plan once, and tells stewards only when the box is ticked", async () => {
+    const { AppState } = await import("../src/state.js");
+    const { createApp } = await import("../src/app.js");
+    const cfg = { ...(await import("../src/config.js")).loadConfig(), dataRepo: FIXTURE, cacheDir: await tmpCache() };
+    const state = new AppState({ ...cfg, siteUrl: "https://example.org", email: { apiKey: "re_test", from: "Agent <a@example.org>", to: ["steward@example.org"] } });
+    await state.rebuild();
+    const app = createApp(state);
+    const form = await app.request("/welcome");
+    expect(form.status).toBe(200);
+    expect(await form.text()).toContain('name="where"');
+    if (!state.repo.blocks.length) return;
+    const where = state.repo.blocks[0].id;
+    const page = await (await app.request(`/welcome?where=${encodeURIComponent(where)}`)).text();
+    expect(page).toContain("Your plan");
+    expect(page).toContain('action="/welcome/send#send"');
+    expect(page.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " ")).not.toMatch(/pull request|GitHub|\.ya?ml\b/i);
+
+    const sent: Array<{ to: string | string[]; subject: string; text: string; reply_to?: string | string[] }> = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith("https://api.resend.com/emails")) { sent.push(JSON.parse(String(init?.body))); return new Response("{}", { status: 200 }); }
+      return realFetch(url as never, init);
+    }) as typeof fetch;
+    try {
+      const post = (fields: Record<string, string>, ip: string) => app.request("/welcome/send", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "x-forwarded-for": ip }, body: new URLSearchParams({ where, i: "", ...fields }).toString() });
+      const quiet = await (await post({ email: "new@example.com" }, "1.1.1.1")).text();
+      expect(quiet).toContain("Sent. Check your inbox.");
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toBe("new@example.com");
+      expect(sent[0].text).toContain("https://example.org/welcome?where=");
+
+      const hello = await (await post({ email: "hi@example.com", name: "Sam", hello: "yes" }, "2.2.2.2")).text();
+      expect(hello).toContain("A neighbor will write to say hello");
+      expect(sent).toHaveLength(3);
+      expect(sent[2].to).toEqual(["steward@example.org"]);
+      expect(sent[2].reply_to).toBe("hi@example.com");
+      expect(sent[2].text).toContain("did not keep their address");
+
+      const bad = await (await post({ email: "not-an-email" }, "3.3.3.3")).text();
+      expect(bad).toContain("doesn't look right");
+      const bot = await post({ email: "bot@example.com", website: "http://spam" }, "4.4.4.4");
+      expect(await bot.text()).toContain("Sent.");
+      expect(sent).toHaveLength(3);
+    } finally { globalThis.fetch = realFetch; }
+  });
+});

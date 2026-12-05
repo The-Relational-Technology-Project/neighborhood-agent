@@ -3,7 +3,7 @@ import { isActiveKnower } from "../adapters/repo.js";
 import { aboutBlock, distanceM, formatAbout, howFar, resolveWhere } from "../blocks/geo.js";
 const DAYS_AHEAD = 14;
 const CLOSE_M = 1300;
-function placeOf(repo, text) {
+export function placeOf(repo, text) {
     if (!text)
         return undefined;
     const r = resolveWhere(repo.blocks, text);
@@ -15,7 +15,7 @@ const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
  * its street address); otherwise the streets named, ignoring a neighborhood name that is also a
  * street ("Sunset Rec Center" is not on Sunset Blvd).
  */
-function eventPoint(repo, places, location) {
+export function eventPoint(repo, places, location) {
     if (!location)
         return undefined;
     const loc = norm(location);
@@ -31,7 +31,7 @@ function eventPoint(repo, places, location) {
     return (r.status === "corner" || r.status === "block") && r.lat !== undefined && r.lng !== undefined ? { lat: r.lat, lng: r.lng } : undefined;
 }
 /** One line per gathering: the same event from two calendars, or a weekly one, shows once, soonest. */
-function oncePerTitle(events) {
+export function oncePerTitle(events) {
     const seen = new Set();
     const kept = [];
     for (const r of events) {
@@ -46,7 +46,7 @@ function oncePerTitle(events) {
     return kept;
 }
 const STOP = new Set(["a", "an", "the", "my", "our", "i", "have", "with", "and", "like", "love", "into"]);
-function plusDays(day, n) {
+export function plusDays(day, n) {
     const d = new Date(`${day}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);

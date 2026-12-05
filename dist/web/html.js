@@ -7,7 +7,7 @@ export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "
 const FONTS = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const PROMISE = 'Public local sources · keeps nothing you type · <a href="/about">How it works</a>';
 export const promiseLine = (cls = "promise") => `<p class="${cls}">${PROMISE}</p>`;
-const NAV = [["/", "Ask"], ["/about", "About"], ["/commons", "Commons"], ["/sources", "Sources"], ["/proposals", "Proposals"], ["/correct", "Correct"], ["/contact", "Contact"]];
+const NAV = [["/", "Ask"], ["/welcome", "New here?"], ["/about", "About"], ["/commons", "Commons"], ["/sources", "Sources"], ["/proposals", "Proposals"], ["/correct", "Correct"], ["/contact", "Contact"]];
 export function layout(s) {
     const place = (s.placeName ?? "this neighborhood").replace(/^The /, "the ");
     const site = (s.siteUrl ?? "https://knowy.org").replace(/\/$/, "");
