@@ -55,6 +55,7 @@ export interface WelcomePlan {
   doors: PlanGroup[];
   host?: { title: string; text: string; url?: string; linkLabel: string };
   invitation?: { title: string; text: string };
+  join?: { title: string; text: string; url: string; linkLabel: string };
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -174,7 +175,7 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
   const doors = repo.doors.filter((d) => d.moments.includes("new-to-neighborhood"));
   const doorGroup = (d: (typeof doors)[number]): PlanGroup => ({ name: d.group, what: d.what ?? "", how: d.how_to_join, url: d.url, chat: d.chat && /^https:\/\//.test(String(d.chat)) ? String(d.chat) : undefined });
   const firstDoor = cfg.first_door ? repo.doors.find((d) => norm(d.group) === norm(cfg.first_door!)) : undefined;
-  if (firstDoor) plan.first = doorGroup(firstDoor);
+  if (firstDoor && !cfg.join?.url) plan.first = doorGroup(firstDoor);
   const groupRecords = index.byKind("group", { limit: 400 });
   const named = (name: string): PlanGroup | undefined => {
     const n = norm(name);
@@ -185,7 +186,7 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
   };
   const all = interestsFor(repo, index);
   const picked = [...new Set((args.interests ?? []).map((s) => String(s).toLowerCase().trim()))].map((id) => all.find((i) => i.id === id)).filter((i): i is WelcomeInterest => Boolean(i)).slice(0, 6);
-  const shownGroups = new Set<string>(plan.first ? [norm(plan.first.name)] : []);
+  const shownGroups = new Set<string>(firstDoor ? [norm(firstDoor.group)] : []);
   const shownEvents = new Set<string>();
   for (const it of picked) {
     const groups: PlanGroup[] = [];
@@ -206,6 +207,7 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
   plan.doors = doors.map(doorGroup).filter((g) => !shownGroups.has(norm(g.name))).slice(0, picked.length ? 3 : 5);
 
   if (cfg.host?.text) plan.host = { title: cfg.host.title ?? "A host on your block", text: cfg.host.text, url: cfg.host.url, linkLabel: cfg.host.link_label ?? "Find your block" };
+  if (cfg.join?.url && /^https:\/\//.test(cfg.join.url)) plan.join = { title: cfg.join.title ?? "Join the neighborhood club", text: cfg.join.text ?? "", url: cfg.join.url, linkLabel: cfg.join.link_label ?? "Join" };
   if (cfg.invitation?.text) plan.invitation = { title: cfg.invitation.title ?? "One small invitation", text: cfg.invitation.text };
   return plan;
 }
@@ -216,6 +218,7 @@ export function planText(plan: WelcomePlan, o: { siteName: string; placeName: st
   const ev = (e: PlanEvent) => `- ${e.when}: ${e.title}${e.location ? `, ${e.location}` : ""}${e.far ? ` (${e.far})` : ""}\n  ${e.url}`;
   const gr = (g: PlanGroup) => `- ${g.name}: ${g.what}${g.how ? ` ${g.how}` : ""}${g.url ? `\n  ${g.url}` : ""}`;
   out.push(`Welcome to ${o.placeName.replace(/^The /, "the ")}.`, "", plan.found ? `Here is your plan for ${plan.label}, as of today. The calendars move, so the page stays fresher than this email:` : "Here is your plan, as of today. The calendars move, so the page stays fresher than this email:", o.planUrl);
+  if (plan.join) out.push("", `FIRST: ${plan.join.title.toUpperCase()}`, plan.join.text.trim(), plan.join.url);
   const nt = (n: PlanNote) => `- ${n.title}${n.years ? ` (${n.years})` : ""}${n.far ? `, ${n.far}` : ""}: ${n.text}${n.url ? `\n  ${n.url}` : ""}`;
   if (plan.about.length || plan.special.length) out.push("", "WHAT'S SPECIAL ABOUT YOUR BLOCK", ...plan.about, ...plan.special.map(nt), ...plan.photos.map(nt), ...plan.sweeping);
   if (plan.history.length) out.push("", "HISTORY AROUND YOUR CORNER", ...plan.history.map(nt));

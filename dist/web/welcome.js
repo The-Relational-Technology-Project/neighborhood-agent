@@ -1,4 +1,4 @@
-import { esc } from "./html.js";
+import { esc, layout } from "./html.js";
 import { shell } from "./pages.js";
 const STYLE = `<style>
 .wel-form{max-width:640px}
@@ -26,6 +26,7 @@ const STYLE = `<style>
 .evs b.t{font-family:var(--display);font-weight:600;color:var(--amber-ink);margin-right:6px;white-space:nowrap}
 .evs small,.spots small{display:block;color:var(--quiet);font-size:13.5px;line-height:1.45}
 .spots b{font-family:var(--display);font-weight:600}
+.joincard{background:var(--amber-soft);border-color:var(--amber)}
 .hostcard{background:var(--sky-soft);border-color:var(--sky)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .chips span{font-family:var(--display);font-weight:600;font-size:13px;background:var(--sun);border-radius:999px;padding:4px 12px}
@@ -36,21 +37,21 @@ const STYLE = `<style>
 </style>`;
 const placeOfState = (state) => (state.repo.placeMd.match(/^#\s+(.+)$/m)?.[1] ?? "the neighborhood").replace(/^The /, "the ");
 const siteOf = (state) => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
-export function planHref(where, interests) {
+export function planHref(where, interests, base = "/welcome") {
     const q = new URLSearchParams();
     if (where)
         q.set("where", where);
     if (interests.length)
         q.set("i", interests.join(","));
-    return `/welcome${q.size ? `?${q}` : ""}`;
+    return `${base}${q.size ? `?${q}` : ""}`;
 }
 function example(state) {
     const b = state.repo.blocks[Math.floor(state.repo.blocks.length / 2)];
     return b && b.streets.length >= 2 ? `${b.streets[0]} and ${b.streets[1]}` : "Your street and the nearest cross street";
 }
-function formHtml(state, interests, where, picked, error) {
+function formHtml(state, interests, where, picked, base, error) {
     const on = new Set(picked);
-    return `<form method="get" action="/welcome" class="wel-form">
+    return `<form method="get" action="${base}" class="wel-form">
 ${error ? `<p class="err">${esc(error)}</p>` : ""}
 <label for="w-where">Your cross streets <small>(no house number)</small></label>
 <input type="text" id="w-where" name="where" maxlength="200" required value="${esc(where)}" placeholder="${esc(example(state))}" autocomplete="off" enterkeyhint="go">
@@ -69,15 +70,25 @@ const paras = (text) => text.trim().split(/\n\s*\n/).map((p) => `<p>${esc(p.trim
 export function welcomePage(state, interests, plan, picked, opts) {
     const cfg = state.repo.welcome;
     const place = placeOfState(state);
+    const own = opts.own;
+    const base = own ? "/" : "/welcome";
+    const agent = own ? own.agentUrl : "";
+    const wrap = (title, body, head) => own
+        ? layout({ title: `${title} · ${own.name}`, siteName: own.name, siteUrl: own.origin, repoUrl: "", path: "/", body, head, bare: {
+                name: own.name, byline: own.by ? `a service of the ${own.by}` : undefined, bylineUrl: own.byUrl,
+                description: own.about ?? `A first-week plan for new neighbors in ${place}, by cross streets: what's on, your block, places to hang out and groups to join.`,
+                footer: `${esc(own.name)} is ${own.by ? `a service of the ${own.byUrl ? `<a href="${esc(own.byUrl)}">${esc(own.by)}</a>` : esc(own.by)}, ` : ""}run by neighbors. It reads the neighborhood's shared notes and public calendars through <a href="${esc(own.agentUrl)}">${esc(own.agentName)}</a>. Nothing you type is kept.`,
+            } })
+        : shell(state, "/welcome", title, body, head);
     if (!plan || !plan.found) {
         const body = `<div class="wel">
 <p class="stamp">New here?</p>
 <h1>Welcome to ${esc(place)}</h1>
 <p class="sub">${esc(cfg.intro ?? "Tell us your cross streets and what you're into. You'll get a short plan: what's on this week, how to meet the people on your block, where neighbors hang out, and a few groups to try.")}</p>
-${formHtml(state, interests, plan?.asked ?? "", picked, plan ? `Couldn't place "${plan.asked}". ${plan.hint ?? ""} Try a corner, like ${example(state)}.` : undefined)}
+${formHtml(state, interests, plan?.asked ?? "", picked, base, plan ? `Couldn't place "${plan.asked}". ${plan.hint ?? ""} Try a corner, like ${example(state)}.` : undefined)}
 <p class="note">Nothing you type here is kept. Your streets and picks only make the page.</p>
 </div>`;
-        return shell(state, "/welcome", "Welcome", body, STYLE);
+        return wrap(own ? `Welcome to ${place}` : "Welcome", body, STYLE);
     }
     const labels = plan.interests.map((i) => i.label);
     const anyEvents = plan.today.length || plan.tomorrow.length || plan.week.length;
@@ -86,7 +97,7 @@ ${plan.interests.filter((i) => i.groups.length || i.events.length).map((i) => `<
 ${plan.doors.length ? `<h3>Glad to meet someone new</h3><ul class="spots">${plan.doors.map(groupItem).join("")}</ul>` : ""}`;
     const emailCard = !opts.canEmail ? "" : opts.result?.ok
         ? `<div class="card noprint" id="send"><p class="ok" style="margin:0"><b>${esc(opts.result.ok)}</b></p></div>`
-        : `<form method="post" action="/welcome/send#send" class="card noprint" id="send">
+        : `<form method="post" action="${base === "/" ? "" : base}/send#send" class="card noprint" id="send">
 <b class="k">Keep this plan</b>
 ${opts.result?.error ? `<p class="err">${esc(opts.result.error)}</p>` : ""}
 <input type="hidden" name="where" value="${esc(plan.asked)}"><input type="hidden" name="i" value="${esc(picked.join(","))}">
@@ -95,28 +106,29 @@ ${opts.result?.error ? `<p class="err">${esc(opts.result.error)}</p>` : ""}
 <label class="check"><input type="checkbox" name="hello" value="yes" checked><span>${esc(cfg.follow_up ?? "A neighbor who looks after this page can write to me once to say hello.")}</span></label>
 <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
 <p style="margin:16px 0 0"><button type="submit">Send me my plan</button></p>
-<p style="margin:10px 0 0"><small>${esc(siteOf(state))} sends the plan and does not keep your address. If you tick the box, your address goes to the stewards by email so one of them can write, and nowhere else.</small></p>
+<p style="margin:10px 0 0"><small>${esc(own?.name ?? siteOf(state))} sends the plan and does not keep your address. If you tick the box, your address goes to the stewards by email so one of them can write, and nowhere else.</small></p>
 </form>`;
     const body = `<div class="wel">
 <p class="stamp">Your plan</p>
 <h1>Welcome to ${esc(plan.label)}</h1>
 ${labels.length ? `<div class="chips">${labels.map((l) => `<span>${esc(l)}</span>`).join("")}</div>` : ""}
+${plan.join ? `<div class="card joincard"><b class="k">First things first</b><h2 style="margin:0 0 6px">${esc(plan.join.title)}</h2>${paras(plan.join.text)}<p style="margin-bottom:0"><a class="btn" href="${esc(plan.join.url)}">${esc(plan.join.linkLabel)}</a></p></div>` : ""}
 ${anyEvents ? `${evList("Today", plan.today, "Nothing more on the calendars today.")}${evList("Tomorrow", plan.tomorrow)}${evList("This week", plan.week)}` : `<h2>This week</h2><p>Nothing is on the calendars for the next few days.</p>`}
 ${plan.host ? `<h2>${esc(plan.host.title)}</h2><div class="card hostcard">${paras(plan.host.text)}${plan.host.url ? `<p style="margin-bottom:0"><a class="btn" href="${esc(plan.host.url)}">${esc(plan.host.linkLabel)}</a></p>` : ""}</div>` : ""}
 ${plan.about.length || plan.special.length || plan.photos.length ? `<h2>What's special about your block</h2>
 ${plan.about.map((a) => `<p class="sub" style="margin-bottom:10px">${esc(a)}</p>`).join("")}
 ${plan.special.length || plan.photos.length ? `<ul class="spots">${[...plan.special, ...plan.photos].map(noteItem).join("")}</ul>` : ""}
 ${plan.sweeping.length ? `<p><small>${plan.sweeping.map(esc).join("<br>")}</small></p>` : ""}` : ""}
-${plan.history.length ? `<h2>History around your corner</h2><ul class="spots">${plan.history.map(noteItem).join("")}</ul><p><small><a href="/commons/blocks?where=${encodeURIComponent(plan.asked)}">More of this block's story</a></small></p>` : ""}
+${plan.history.length ? `<h2>History around your corner</h2><ul class="spots">${plan.history.map(noteItem).join("")}</ul><p><small><a href="${esc(agent)}/commons/blocks?where=${encodeURIComponent(plan.asked)}">More of this block's story</a></small></p>` : ""}
 ${plan.hangouts.length ? `<h2>Places to hang out <small>nearest first</small></h2><ul class="spots">${plan.hangouts.map(spotItem).join("")}</ul>` : ""}
 ${plan.picks.length ? `<h3>Neighbors also spoke well of</h3><ul class="spots">${plan.picks.map(spotItem).join("")}</ul>${plan.picksFrom ? `<p><small>From ${esc(plan.picksFrom)}: neighbors' own experiences, not endorsements.</small></p>` : ""}` : ""}
 ${plan.first || plan.interests.length || plan.doors.length ? `<h2>Groups to join</h2>${groups}` : ""}
 ${plan.chats.length ? `<h2>Group chats to join</h2><ul class="spots">${plan.chats.map(chatItem).join("")}</ul><p><small>Each link is the group's own, shared with its organizers' yes.</small></p>` : ""}
 ${plan.invitation ? `<h2>${esc(plan.invitation.title)}</h2><div class="note">${paras(plan.invitation.text)}</div>` : ""}
 ${emailCard}
-<p class="noprint"><a href="${esc(planHref("", picked))}">Change my streets or picks</a> · <a href="/">Ask ${esc(siteOf(state))} anything</a></p>
+<p class="noprint"><a href="${esc(planHref("", picked, base))}">Change my streets or picks</a> · <a href="${esc(agent)}/">Ask ${esc(siteOf(state))} anything</a></p>
 <p><small>From public calendars and the neighborhood's own notes, read just now. Times move; the link on each line is the last word. ${plan.aboutSources ? esc(plan.aboutSources) : ""}</small></p>
 </div>`;
-    return shell(state, "/welcome", `Welcome to ${plan.label}`, body, `${STYLE}<meta name="robots" content="noindex">`);
+    return wrap(`Welcome to ${plan.label}`, body, `${STYLE}<meta name="robots" content="noindex">`);
 }
 //# sourceMappingURL=welcome.js.map

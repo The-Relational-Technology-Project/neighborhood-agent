@@ -11,8 +11,8 @@ const NAV = [["/", "Ask"], ["/welcome", "New here?"], ["/about", "About"], ["/co
 export function layout(s) {
     const place = (s.placeName ?? "this neighborhood").replace(/^The /, "the ");
     const site = (s.siteUrl ?? "https://knowy.org").replace(/\/$/, "");
-    const has = (f) => Boolean(s.brand?.has(f));
-    const description = `${s.siteName}${s.tagline ? `, ${s.tagline.toLowerCase()}` : ""} for ${place}. Answers with sources, points to people, and turns asks into public proposals.`;
+    const has = (f) => !s.bare && Boolean(s.brand?.has(f));
+    const description = s.bare ? s.bare.description : `${s.siteName}${s.tagline ? `, ${s.tagline.toLowerCase()}` : ""} for ${place}. Answers with sources, points to people, and turns asks into public proposals.`;
     const brand = `<a class="brand" href="/" aria-label="${esc(s.siteName)}, home">${has("mark.webp") ? '<img src="/brand/mark.webp" alt="" width="46" height="44">' : ""}<span class="name">${esc(s.siteName)}</span></a>`;
     return `<!doctype html>
 <html lang="en">
@@ -23,7 +23,7 @@ export function layout(s) {
 <meta name="format-detection" content="telephone=no">
 <title>${esc(s.title)}</title>
 <meta name="description" content="${esc(description)}">
-<meta property="og:title" content="${esc(s.siteName)}${s.tagline ? ` · ${esc(s.tagline)}` : ""}">
+<meta property="og:title" content="${s.bare ? esc(s.title) : `${esc(s.siteName)}${s.tagline ? ` · ${esc(s.tagline)}` : ""}`}">
 <meta property="og:description" content="${esc(description)}">
 ${has("og.jpg") ? `<meta property="og:image" content="${esc(site)}/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
@@ -31,7 +31,7 @@ ${has("og.jpg") ? `<meta property="og:image" content="${esc(site)}/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 ${has("favicon.png") ? '<link rel="icon" href="/favicon.png" type="image/png">' : ""}
 ${has("apple-touch-icon.png") ? '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' : ""}
-<link rel="manifest" href="/manifest.webmanifest">
+${s.bare ? "" : '<link rel="manifest" href="/manifest.webmanifest">'}
 ${s.path === "/" && has("logo.webp") ? '<link rel="preload" href="/brand/logo.webp" as="image" type="image/webp">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -228,10 +228,22 @@ body.home .composer{flex:0 0 auto;padding-bottom:max(12px,env(safe-area-inset-bo
   body.home .composer{padding-bottom:24px}
   .txt{max-width:80%}
 }
+body.bare{display:block}
+body.bare .bar{display:flex;position:static;max-width:760px;margin:0 auto;padding:16px 20px 4px;align-items:baseline;flex-wrap:wrap}
+body.bare .bar .by{font-family:var(--display);font-weight:500;font-size:14px;color:var(--quiet);text-decoration-color:var(--brown)}
+body.bare main{max-width:760px;margin:0 auto;padding:12px 20px 40px}
+.barefoot{max-width:760px;margin:0 auto;padding:0 20px 56px;font-size:13.5px;line-height:1.5;color:var(--quiet)}
+.barefoot a{color:var(--quiet)}
 </style>
 ${s.head ?? ""}
 </head>
-<body${s.path === "/" ? ' class="home"' : ""}>
+${s.bare ? `<body class="bare">
+<header class="bar"><a class="brand" href="/"><span class="name">${esc(s.bare.name)}</span></a>${s.bare.byline ? `<a class="by" href="${esc(s.bare.bylineUrl ?? "/")}">${esc(s.bare.byline)}</a>` : ""}</header>
+<main>
+${s.body}
+</main>
+<footer class="barefoot">${s.bare.footer}</footer>
+` : `<body${s.path === "/" ? ' class="home"' : ""}>
 <header class="bar">
   ${brand}
   <button class="menu" id="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="side"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -262,7 +274,7 @@ ${s.body}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});
 })();
 </script>
-</body>
+`}</body>
 </html>`;
 }
 /** Tiny markdown: paragraphs, headings, bullets, links, code, bold. Enough for repo files. */

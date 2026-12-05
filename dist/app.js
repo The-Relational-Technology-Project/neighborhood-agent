@@ -50,7 +50,7 @@ export function createApp(state) {
     app.get("/sw.js", (c) => c.body(swScript, 200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-cache" }));
     /* The tide-and-air line, fetched by the page after it paints so a slow feed never delays the page. */
     app.get("/vline", async (c) => c.html(vitalLine(await safeVitals()), 200, { "cache-control": "public, max-age=120" }));
-    app.get("/", (c) => c.html(homePage(state)));
+    app.get("/", (c) => (ownSite(c) ? welcomeGet(c) : c.html(homePage(state))));
     app.get("/about", (c) => c.html(aboutPage(state)));
     app.get("/sources", async (c) => c.html(sourcesPage(state, await safeVitals(), { mode: contactMode(), pending: await pendingFor("source") })));
     app.get("/proposals", async (c) => c.html(proposalsPage(state, await pendingFor("proposal"))));
@@ -113,22 +113,36 @@ export function createApp(state) {
     const picksOf = (raw) => [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter((v) => /^[a-z0-9-]{1,40}$/.test(v)))].slice(0, 6);
     const siteName = () => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
     const placeName = () => state.repo.placeMd.match(/^#\s+(.+)$/m)?.[1] ?? "the neighborhood";
-    app.get("/welcome", async (c) => {
+    /** The landing page's own site: a second domain pointed here, named in welcome.yml (`site.host`). */
+    const hostOf = (c) => (c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "").split(",")[0].trim().toLowerCase().replace(/:\d+$/, "").replace(/^www\./, "");
+    const ownSite = (c) => {
+        const site = state.repo.welcome.site;
+        const hosts = (Array.isArray(site?.host) ? site.host : site?.host ? [site.host] : []).map((h) => String(h).toLowerCase().replace(/^www\./, ""));
+        const host = hostOf(c);
+        if (!site || !host || !hosts.includes(host))
+            return undefined;
+        return { name: site.name ?? "Welcome", by: site.by, byUrl: site.by_url, about: site.about, agentUrl: (state.cfg.siteUrl ?? "https://knowy.org").replace(/\/$/, ""), agentName: siteName(), origin: new URL(c.req.url).protocol === "http:" && /^(localhost|127\.)/.test(host) ? new URL(c.req.url).origin : `https://${host}` };
+    };
+    const welcomeGet = async (c) => {
+        const own = ownSite(c);
         const where = (c.req.query("where") ?? "").slice(0, 200);
         const picked = picksOf(c.req.queries("i") ?? []);
         const interests = interestsFor(state.repo, state.index);
         const plan = where.trim() ? await buildPlan(state, { where, interests: picked }) : undefined;
-        return c.html(welcomePage(state, interests, plan, picked, { canEmail: Boolean(state.cfg.email.apiKey) }), 200, { "cache-control": "no-store" });
-    });
-    app.post("/welcome/send", async (c) => {
+        return c.html(welcomePage(state, interests, plan, picked, { own, canEmail: Boolean(state.cfg.email.apiKey) }), 200, { "cache-control": "no-store" });
+    };
+    const welcomeSend = async (c) => {
+        const own = ownSite(c);
+        const base = own ? "/" : "/welcome";
+        const sender = own?.name ?? siteName();
         const form = await c.req.parseBody();
         const where = String(form.where ?? "").slice(0, 200);
         const picked = picksOf([String(form.i ?? "")]);
         const interests = interestsFor(state.repo, state.index);
         const plan = await buildPlan(state, { where, interests: picked });
-        const page = (result) => c.html(welcomePage(state, interests, plan, picked, { canEmail: Boolean(state.cfg.email.apiKey), result }), 200, { "cache-control": "no-store" });
+        const page = (result) => c.html(welcomePage(state, interests, plan, picked, { own, canEmail: Boolean(state.cfg.email.apiKey), result }), 200, { "cache-control": "no-store" });
         if (!plan.found)
-            return c.redirect(planHref(where, picked));
+            return c.redirect(planHref(where, picked, base));
         if (String(form.website ?? ""))
             return page({ ok: "Sent. Check your inbox." });
         const email = String(form.email ?? "").trim().slice(0, 200);
@@ -140,9 +154,9 @@ export function createApp(state) {
             return page({ error: "Email isn't set up here yet. Bookmark this page instead; the link holds your plan." });
         if (!welcomeSends.allow("welcome:" + clientIp(c)) || !welcomeSends.allow("welcome:" + email.toLowerCase()))
             return page({ error: "That's a few in a row. Try again in an hour, or bookmark this page; the link holds your plan." });
-        const planUrl = siteBase(c) + planHref(where, picked);
+        const planUrl = (own ? own.origin : siteBase(c)) + planHref(where, picked, base);
         try {
-            await sendEmail(state.cfg, { to: email, subject: `Your first week in ${placeName().replace(/^The /, "the ")}`, text: `${name ? `Hi ${name},\n\n` : ""}${planText(plan, { siteName: siteName(), placeName: placeName(), planUrl, followUp: hello && emailConfigured(state.cfg, state.repo) })}`, replyTo: stewardAddresses(state.cfg, state.repo) });
+            await sendEmail(state.cfg, { to: email, subject: `Your first week in ${placeName().replace(/^The /, "the ")}`, text: `${name ? `Hi ${name},\n\n` : ""}${planText(plan, { siteName: sender, placeName: placeName(), planUrl, followUp: hello && emailConfigured(state.cfg, state.repo) })}`, replyTo: stewardAddresses(state.cfg, state.repo) });
         }
         catch (err) {
             console.error("[welcome] plan email", err);
@@ -154,11 +168,11 @@ export function createApp(state) {
                 await emailStewards(state.cfg, state.repo, {
                     subject: `A new neighbor near ${plan.label} would like a hello`,
                     text: [
-                        `Someone new near ${plan.label} asked ${siteName()} for a welcome plan and ticked the box to hear from a neighbor.`, "",
+                        `Someone new near ${plan.label} asked ${sender} for a welcome plan and ticked the box to hear from a neighbor.`, "",
                         `Name: ${name || "(not given)"}`, `Email: ${email}`, `Near: ${plan.label}${plan.blockId ? ` (block ${plan.blockId})` : ""}`,
                         `Picked: ${plan.interests.map((i) => i.label).join(", ") || "(nothing)"}`, `Their plan: ${planUrl}`, "",
                         "Reply to this email to write to them; it goes straight to their address. One short, personal note is the whole follow-up: say hello, and if a neighbor on their block is hosting, offer to introduce them.", "",
-                        `${siteName()} did not keep their address. It is only in this email. The email is typed, not verified.`,
+                        `${sender} did not keep their address. It is only in this email. The email is typed, not verified.`,
                     ].join("\n"),
                     replyTo: email,
                 });
@@ -169,7 +183,11 @@ export function createApp(state) {
             }
         }
         return page({ ok: told ? "Sent. Check your inbox. A neighbor will write to say hello." : "Sent. Check your inbox." });
-    });
+    };
+    app.get("/welcome", welcomeGet);
+    app.post("/welcome/send", welcomeSend);
+    // On the welcome site's own domain the page is the front door, and nothing else of the agent's is.
+    app.post("/send", (c) => (ownSite(c) ? welcomeSend(c) : c.notFound()));
     /* The place pack: the neighborhood's public data for other tools (see src/place/pack.ts). */
     const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, mcp-protocol-version, mcp-session-id, accept", "access-control-max-age": "86400" };
     const packReads = new RateLimiter(300);

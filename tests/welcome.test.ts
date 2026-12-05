@@ -46,6 +46,21 @@ describe("the landing page for a new neighbor", () => {
     expect(await form.text()).toContain('name="where"');
     if (!state.repo.blocks.length) return;
     const where = state.repo.blocks[0].id;
+
+    // On the page's own domain it is the front door, under its own name, with a club to join first.
+    state.repo.welcome.site = { host: ["welcome.example"], name: "Elsewhere Welcome", by: "Elsewhere Club", by_url: "https://club.example" };
+    state.repo.welcome.join = { title: "Join the club", text: "Free.", url: "https://club.example/join" };
+    const front = await (await app.request("/", { headers: { host: "www.welcome.example" } })).text();
+    expect(front).toContain("Elsewhere Welcome");
+    expect(front).toContain("a service of the Elsewhere Club");
+    expect(front).toContain('<form method="get" action="/"');
+    expect(front).not.toContain('id="menu"');
+    const ownPlan = await (await app.request(`/?where=${encodeURIComponent(where)}`, { headers: { host: "welcome.example" } })).text();
+    expect(ownPlan).toContain('href="https://club.example/join"');
+    expect(ownPlan).toContain('action="/send#send"');
+    expect(ownPlan).toContain('href="https://example.org/"');
+    expect(await (await app.request("/")).text()).not.toContain("Elsewhere Welcome");
+    expect((await app.request("/send", { method: "POST" })).status).toBe(404);
     const page = await (await app.request(`/welcome?where=${encodeURIComponent(where)}`)).text();
     expect(page).toContain("Your plan");
     expect(page).toContain('action="/welcome/send#send"');

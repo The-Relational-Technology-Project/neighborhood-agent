@@ -156,6 +156,13 @@ export interface WelcomeConfig {
   first_door?: string;
   /** How a neighbor reaches the host on their block: a title, a few plain lines, and the link. */
   host?: { title?: string; text?: string; url?: string; link_label?: string };
+  /**
+   * The landing page's own site, when it has one: a second domain pointed at this server. On that
+   * host the page is served at "/" under this name, without the agent's menu or brand.
+   */
+  site?: { host?: string | string[]; name?: string; by?: string; by_url?: string; about?: string };
+  /** The first thing to do: join the place's club. Shown as its own step near the top of every plan. */
+  join?: { title?: string; text?: string; url?: string; link_label?: string };
   /** The one small thing the place asks a new neighbor to consider. */
   invitation?: { title?: string; text?: string };
   /** What the follow-up is, in the stewards' words, shown next to the email box. */
