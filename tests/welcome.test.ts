@@ -25,6 +25,13 @@ describe("the landing page for a new neighbor", () => {
     expect(text).toContain("https://x.org/welcome?where=a");
     expect(text).toContain("did not keep your address");
     expect(text).toContain("nobody will write");
+
+    // A group's chat link shows only when the place wrote one, and only an https link.
+    expect(plan.chats).toEqual([]);
+    const withChat = { ...repo, doors: [{ group: "Dog Walkers", moments: ["new-to-neighborhood"], what: "Morning walks.", chat: "https://chat.example.org/invite/abc" }, { group: "Bad Link", moments: ["new-to-neighborhood"], chat: "javascript:alert(1)" }] };
+    const chatty = await buildPlan({ repo: withChat, index }, { where: b.id });
+    expect(chatty.chats.map((g) => g.name)).toEqual(["Dog Walkers"]);
+    expect(planText(chatty, { siteName: "Agent", placeName: "Elsewhere", planUrl: "https://x.org/welcome", followUp: true })).toContain("https://chat.example.org/invite/abc");
   });
 
   it("serves the page, sends the plan once, and tells stewards only when the box is ticked", async () => {

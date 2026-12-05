@@ -9,7 +9,7 @@ import type { SearchIndex } from "../data/index.js";
 import { localDate } from "../data/index.js";
 import type { DataRepo, NRecord, WelcomeInterest } from "../data/types.js";
 import { eventPoint, oncePerTitle, placeOf, plusDays } from "../agent/welcome.js";
-import { distanceM, howFar, resolveWhere } from "../blocks/geo.js";
+import { aboutBlock, distanceM, howFar, resolveWhere } from "../blocks/geo.js";
 
 const CLOSE_M = 1300;
 const HANGOUT_M = 2600;
@@ -18,7 +18,9 @@ const DEFAULT_HANGOUT_TAGS = ["coffee", "cafe", "books", "library", "park", "gar
 type Point = { lat: number; lng: number };
 
 export interface PlanEvent { title: string; when: string; location?: string; far?: string; url: string; source: string }
-export interface PlanGroup { name: string; what: string; how?: string; url?: string }
+export interface PlanGroup { name: string; what: string; how?: string; url?: string; chat?: string }
+/** A note pinned on or near the block: a piece of history, the ground underfoot, an old photograph. */
+export interface PlanNote { title: string; text: string; far?: string; years?: string; url?: string; source?: string }
 export interface PlanSpot { name: string; what: string; where?: string; far?: string; url?: string }
 export interface PlanInterest { id: string; label: string; groups: PlanGroup[]; events: PlanEvent[] }
 
@@ -35,6 +37,13 @@ export interface WelcomePlan {
   about: string[];
   aboutSources?: string;
   sweeping: string[];
+  /** True of this block or the ground under it, and old photographs taken close by. */
+  special: PlanNote[];
+  photos: PlanNote[];
+  /** History pinned within a few blocks, nearest first. */
+  history: PlanNote[];
+  /** Groups whose organizers shared an open invite link to their chat. */
+  chats: PlanGroup[];
   today: PlanEvent[];
   tomorrow: PlanEvent[];
   week: PlanEvent[];
@@ -97,13 +106,20 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
     asked, found: Boolean(here), hint: resolved && !here ? resolved.hint : undefined,
     label: here && resolved ? (resolved.status === "corner" ? resolved.label : resolved.blocks[0]?.name ?? resolved.label) : asked,
     blockId: here ? resolved?.blocks[0]?.id : undefined,
-    about: [], sweeping: [], today: [], tomorrow: [], week: [], hangouts: [], picks: [], interests: [], doors: [],
+    about: [], sweeping: [], special: [], photos: [], history: [], chats: [], today: [], tomorrow: [], week: [], hangouts: [], picks: [], interests: [], doors: [],
   };
 
   if (here && resolved) {
     const mine = resolved.blocks.slice(0, 1);
     plan.about = mine.filter((b) => b.about).map((b) => (resolved.status === "corner" ? `${b.name}: ${b.about}` : b.about!));
     if (plan.about.length) plan.aboutSources = repo.blocksSources;
+    // What the notes pin here: history within a few blocks, the ground underfoot, and old photographs.
+    const a = aboutBlock(repo, asked, { notes: 8, photos: 2 });
+    const note = (n: (typeof a.everywhere)[number], far?: string): PlanNote => ({ title: n.title, text: clip(n.text, 170), far, years: n.years, url: n.photo?.page ?? n.sources?.[0]?.url, source: n.sources?.[0]?.name });
+    const isHistory = (k?: string) => (k ?? "history") === "history";
+    plan.history = a.near.filter((x) => isHistory(x.note.kind)).slice(0, 3).map((x) => note(x.note, x.far));
+    plan.special = [...a.near.filter((x) => !isHistory(x.note.kind)).slice(0, 1).map((x) => note(x.note, x.far)), ...a.everywhere.slice(0, 2).map((n) => note(n)), ...a.area.slice(0, 1).map((x) => note(x.note, x.far))].slice(0, 3);
+    plan.photos = a.photos.slice(0, 2).map((x) => note(x.note, x.far));
     try {
       const { sweepingForBlocks } = await import("../blocks/sweeping.js");
       const hour = (h: number) => (h === 12 ? "noon" : h === 0 || h === 24 ? "midnight" : `${h % 12}${h < 12 ? "am" : "pm"}`);
@@ -156,7 +172,7 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
 
   // Groups. The place's first door, then one short list per interest picked.
   const doors = repo.doors.filter((d) => d.moments.includes("new-to-neighborhood"));
-  const doorGroup = (d: (typeof doors)[number]): PlanGroup => ({ name: d.group, what: d.what ?? "", how: d.how_to_join, url: d.url });
+  const doorGroup = (d: (typeof doors)[number]): PlanGroup => ({ name: d.group, what: d.what ?? "", how: d.how_to_join, url: d.url, chat: d.chat && /^https:\/\//.test(String(d.chat)) ? String(d.chat) : undefined });
   const firstDoor = cfg.first_door ? repo.doors.find((d) => norm(d.group) === norm(cfg.first_door!)) : undefined;
   if (firstDoor) plan.first = doorGroup(firstDoor);
   const groupRecords = index.byKind("group", { limit: 400 });
@@ -184,6 +200,9 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
     for (const e of events) shownEvents.add(e.r.id);
     plan.interests.push({ id: it.id, label: it.label, groups, events: events.map((x) => toEvent(x.r, here && x.at && x.m !== undefined && x.m <= HANGOUT_M ? howFar(here, x.at) : undefined, true)) });
   }
+  // Chats to join: the groups already on this plan first, then any other door for someone new.
+  const onPlan = [plan.first, ...plan.interests.flatMap((i) => i.groups)].filter((g): g is PlanGroup => Boolean(g?.chat));
+  plan.chats = [...onPlan, ...doors.map(doorGroup).filter((g) => g.chat && !onPlan.some((o) => norm(o.name) === norm(g.name)))].slice(0, 6);
   plan.doors = doors.map(doorGroup).filter((g) => !shownGroups.has(norm(g.name))).slice(0, picked.length ? 3 : 5);
 
   if (cfg.host?.text) plan.host = { title: cfg.host.title ?? "A host on your block", text: cfg.host.text, url: cfg.host.url, linkLabel: cfg.host.link_label ?? "Find your block" };
@@ -197,7 +216,9 @@ export function planText(plan: WelcomePlan, o: { siteName: string; placeName: st
   const ev = (e: PlanEvent) => `- ${e.when}: ${e.title}${e.location ? `, ${e.location}` : ""}${e.far ? ` (${e.far})` : ""}\n  ${e.url}`;
   const gr = (g: PlanGroup) => `- ${g.name}: ${g.what}${g.how ? ` ${g.how}` : ""}${g.url ? `\n  ${g.url}` : ""}`;
   out.push(`Welcome to ${o.placeName.replace(/^The /, "the ")}.`, "", plan.found ? `Here is your plan for ${plan.label}, as of today. The calendars move, so the page stays fresher than this email:` : "Here is your plan, as of today. The calendars move, so the page stays fresher than this email:", o.planUrl);
-  if (plan.about.length) out.push("", "YOUR BLOCK", ...plan.about, ...plan.sweeping);
+  const nt = (n: PlanNote) => `- ${n.title}${n.years ? ` (${n.years})` : ""}${n.far ? `, ${n.far}` : ""}: ${n.text}${n.url ? `\n  ${n.url}` : ""}`;
+  if (plan.about.length || plan.special.length) out.push("", "WHAT'S SPECIAL ABOUT YOUR BLOCK", ...plan.about, ...plan.special.map(nt), ...plan.photos.map(nt), ...plan.sweeping);
+  if (plan.history.length) out.push("", "HISTORY AROUND YOUR CORNER", ...plan.history.map(nt));
   if (plan.today.length) out.push("", "TODAY", ...plan.today.map(ev));
   if (plan.tomorrow.length) out.push("", "TOMORROW", ...plan.tomorrow.map(ev));
   if (plan.week.length) out.push("", "THIS WEEK", ...plan.week.map(ev));
@@ -210,6 +231,7 @@ export function planText(plan: WelcomePlan, o: { siteName: string; placeName: st
     for (const i of plan.interests) if (i.groups.length || i.events.length) out.push("", `For ${i.label.toLowerCase()}:`, ...i.groups.map(gr), ...i.events.map(ev));
     if (plan.doors.length) out.push("", "Glad to meet someone new:", ...plan.doors.map(gr));
   }
+  if (plan.chats.length) out.push("", "GROUP CHATS TO JOIN", ...plan.chats.map((g) => `- ${g.name}: ${g.what}\n  ${g.chat}`));
   if (plan.invitation) out.push("", plan.invitation.title.toUpperCase(), plan.invitation.text);
   out.push("", o.followUp ? "You said a neighbor could write to say hello, so one of the stewards will, from their own email." : "You didn't ask to hear from anyone, so nobody will write.",
     `${o.siteName} did not keep your address. If you didn't ask for this, someone typed your email by mistake; nothing more will come.`);

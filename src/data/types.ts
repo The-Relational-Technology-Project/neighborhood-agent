@@ -125,6 +125,8 @@ export interface Door {
   what?: string;
   how_to_join?: string;
   url?: string;
+  /** The group's own invite link to its group chat, only when its organizers said it may be shared openly. */
+  chat?: string;
   ok_to_point?: string | boolean;
   confirmed?: string;
 }

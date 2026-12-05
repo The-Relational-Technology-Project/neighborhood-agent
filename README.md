@@ -89,7 +89,7 @@ There is no geocoder and no outside call: the lookup matches street names agains
 
 ## Landing here: the welcome page
 
-`/welcome` is a page for someone who just arrived, made to sit behind a QR code on a card. They type their cross streets (never a house number), tap a few interest bubbles, and get a short plan: what is on today, tomorrow and this week (closest first), how to reach the host on their block, places to hang out (nearest first, plus what neighbors recommended), and groups for what they picked. No model runs, so it is instant and costs nothing.
+`/welcome` is a page for someone who just arrived, made to sit behind a QR code on a card. They type their cross streets (never a house number), tap a few interest bubbles, and get a short plan: what is on today, tomorrow and this week (closest first), how to reach the host on their block, what is special about their block (its height and age, the ground under it, old photographs taken close by), history pinned within a few blocks, places to hang out (nearest first, plus what neighbors recommended), groups for what they picked, and group chats to join (a door in `doors.yml` with a `chat:` link its organizers agreed to share). No model runs, so it is instant and costs nothing.
 
 - **The plan's address holds the plan** (`/welcome?where=46th+and+Judah&i=ocean,kids`), so it can be bookmarked or sent on. Nothing is stored.
 - **Email is one step, once.** "Send me my plan" emails that plan as plain text. If the neighbor leaves the "a neighbor can write to say hello" box ticked, the stewards also get one email with the address as reply-to, the block, and the picks, so a person can follow up. The address lives in that email and nowhere else. Four sends an hour per person; a hidden field catches bots.

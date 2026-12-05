@@ -5,7 +5,7 @@
  */
 import type { AppState } from "../state.js";
 import type { WelcomeInterest } from "../data/types.js";
-import type { PlanEvent, PlanGroup, PlanSpot, WelcomePlan } from "../welcome/plan.js";
+import type { PlanEvent, PlanGroup, PlanNote, PlanSpot, WelcomePlan } from "../welcome/plan.js";
 import { esc } from "./html.js";
 import { shell } from "./pages.js";
 
@@ -75,6 +75,8 @@ const evItem = (e: PlanEvent) => `<li><b class="t">${esc(e.when)}</b><a href="${
 const evList = (title: string, list: PlanEvent[], empty?: string) => (list.length ? `<h2>${esc(title)}</h2><ul class="evs">${list.map(evItem).join("")}</ul>` : empty ? `<h2>${esc(title)}</h2><p>${empty}</p>` : "");
 const spotItem = (s: PlanSpot) => `<li><b>${s.url ? `<a href="${esc(s.url)}">${esc(s.name)}</a>` : esc(s.name)}</b>${s.far ? ` <small style="display:inline">· ${esc(s.far)}</small>` : ""}<small>${esc(s.what)}${s.where && !s.far ? ` · ${esc(s.where)}` : ""}</small></li>`;
 const groupItem = (g: PlanGroup) => `<li><b>${g.url ? `<a href="${esc(g.url)}">${esc(g.name)}</a>` : esc(g.name)}</b><small>${esc(g.what)}${g.how ? ` ${esc(g.how)}` : ""}</small></li>`;
+const noteItem = (n: PlanNote) => `<li><b>${n.url ? `<a href="${esc(n.url)}">${esc(n.title)}</a>` : esc(n.title)}</b>${n.years ? ` <small style="display:inline">· ${esc(n.years)}</small>` : ""}<small>${esc(n.text)}</small>${n.far || n.source ? `<small>${esc([n.far, n.source].filter(Boolean).join(" · "))}</small>` : ""}</li>`;
+const chatItem = (g: PlanGroup) => `<li><b>${esc(g.name)}</b><small>${esc(g.what)}</small><p style="margin:8px 0 2px"><a class="btn" href="${esc(g.chat)}" rel="noopener">Join the chat</a></p></li>`;
 const paras = (text: string) => text.trim().split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join("");
 
 export interface WelcomeOpts { canEmail: boolean; result?: { ok?: string; error?: string }; eventsUrl?: string }
@@ -114,13 +116,17 @@ ${opts.result?.error ? `<p class="err">${esc(opts.result.error)}</p>` : ""}
 <p class="stamp">Your plan</p>
 <h1>Welcome to ${esc(plan.label)}</h1>
 ${labels.length ? `<div class="chips">${labels.map((l) => `<span>${esc(l)}</span>`).join("")}</div>` : ""}
-${plan.about.map((a) => `<p class="sub" style="margin-bottom:8px">${esc(a)}</p>`).join("")}
-${plan.sweeping.length ? `<p><small>${plan.sweeping.map(esc).join("<br>")}</small></p>` : ""}
 ${anyEvents ? `${evList("Today", plan.today, "Nothing more on the calendars today.")}${evList("Tomorrow", plan.tomorrow)}${evList("This week", plan.week)}` : `<h2>This week</h2><p>Nothing is on the calendars for the next few days.</p>`}
 ${plan.host ? `<h2>${esc(plan.host.title)}</h2><div class="card hostcard">${paras(plan.host.text)}${plan.host.url ? `<p style="margin-bottom:0"><a class="btn" href="${esc(plan.host.url)}">${esc(plan.host.linkLabel)}</a></p>` : ""}</div>` : ""}
+${plan.about.length || plan.special.length || plan.photos.length ? `<h2>What's special about your block</h2>
+${plan.about.map((a) => `<p class="sub" style="margin-bottom:10px">${esc(a)}</p>`).join("")}
+${plan.special.length || plan.photos.length ? `<ul class="spots">${[...plan.special, ...plan.photos].map(noteItem).join("")}</ul>` : ""}
+${plan.sweeping.length ? `<p><small>${plan.sweeping.map(esc).join("<br>")}</small></p>` : ""}` : ""}
+${plan.history.length ? `<h2>History around your corner</h2><ul class="spots">${plan.history.map(noteItem).join("")}</ul><p><small><a href="/commons/blocks?where=${encodeURIComponent(plan.asked)}">More of this block's story</a></small></p>` : ""}
 ${plan.hangouts.length ? `<h2>Places to hang out <small>nearest first</small></h2><ul class="spots">${plan.hangouts.map(spotItem).join("")}</ul>` : ""}
 ${plan.picks.length ? `<h3>Neighbors also spoke well of</h3><ul class="spots">${plan.picks.map(spotItem).join("")}</ul>${plan.picksFrom ? `<p><small>From ${esc(plan.picksFrom)}: neighbors' own experiences, not endorsements.</small></p>` : ""}` : ""}
 ${plan.first || plan.interests.length || plan.doors.length ? `<h2>Groups to join</h2>${groups}` : ""}
+${plan.chats.length ? `<h2>Group chats to join</h2><ul class="spots">${plan.chats.map(chatItem).join("")}</ul><p><small>Each link is the group's own, shared with its organizers' yes.</small></p>` : ""}
 ${plan.invitation ? `<h2>${esc(plan.invitation.title)}</h2><div class="note">${paras(plan.invitation.text)}</div>` : ""}
 ${emailCard}
 <p class="noprint"><a href="${esc(planHref("", picked))}">Change my streets or picks</a> · <a href="/">Ask ${esc(siteOf(state))} anything</a></p>
