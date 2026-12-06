@@ -8,7 +8,7 @@ export const esc = (s: unknown): string =>
 
 export interface Shell { title: string; siteName: string; tagline?: string; placeName?: string; siteUrl?: string; brand?: Set<string>; repoUrl: string; path: string; body: string; head?: string; bare?: Bare }
 /** A page on a place's own second site (the welcome site): its own name and footer, no menu, nothing of the agent's chrome. */
-export interface Bare { name: string; byline?: string; bylineUrl?: string; description: string; footer: string }
+export interface Bare { name: string; byline?: string; bylineUrl?: string; description: string; footer: string; /** Hide the name in the bar (the page's own headline carries it). */ quietName?: boolean; logo?: string; /** CSS custom properties that restyle the page, already validated. */ vars?: Record<string, string>; fontsHref?: string; decor?: string }
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const PROMISE = 'Public local sources · keeps nothing you type · <a href="/about">How it works</a>';
@@ -236,17 +236,51 @@ body.home .composer{flex:0 0 auto;padding-bottom:max(12px,env(safe-area-inset-bo
   body.home .composer{padding-bottom:24px}
   .txt{max-width:80%}
 }
-body.bare{display:block}
+body.bare{display:block;position:relative;overflow-x:hidden}
+body.bare .bar{align-items:center}
+body.bare .bar .by{display:flex;align-items:center;gap:10px;margin-left:auto}
+body.bare .bar .by img{width:96px;height:auto}
+body.bare .bar .brand .name,body.bare h1{font-family:var(--hero,var(--display));font-weight:var(--hero-weight,600);color:var(--hero-ink,var(--ink))}
+body.bare .bar .brand .name{font-size:18px}
+body.bare main{position:relative;z-index:1}
+.decor{--d-blue:var(--sky-ink);--d-orange:var(--amber);--d-green:#2f9e58;--d-red:#e2483d;--d-ink:var(--ink);display:flex;justify-content:space-between;align-items:flex-end;gap:6px;max-width:760px;margin:0 auto;padding:10px 20px 0;pointer-events:none}
+.decor span{flex:0 1 46px;animation:drift 7s ease-in-out infinite}
+.decor span:nth-child(2n){animation-delay:-2.3s}.decor span:nth-child(3n){animation-delay:-4.6s}
+.decor span:nth-child(n+7){display:none}
+.decor svg{display:block;width:100%;height:auto}
+@keyframes drift{0%,100%{translate:0 0;rotate:-3deg}50%{translate:0 -6px;rotate:3deg}}
+@media (prefers-reduced-motion:reduce){.decor span{animation:none}}
+@media (min-width:1320px){
+  .decor{position:fixed;inset:0;max-width:none;margin:0;padding:0;display:block;z-index:0}
+  .decor span{display:block;position:absolute;width:84px}
+  .decor span:nth-child(1){left:calc(50% - 560px);top:14%}
+  .decor span:nth-child(2){right:calc(50% - 570px);top:9%;width:96px}
+  .decor span:nth-child(3){left:calc(50% - 640px);top:42%;width:100px}
+  .decor span:nth-child(4){right:calc(50% - 540px);top:36%}
+  .decor span:nth-child(5){left:calc(50% - 540px);top:70%;width:92px}
+  .decor span:nth-child(6){right:calc(50% - 650px);top:62%;width:104px}
+}
+@media (min-width:1500px){
+  .decor span:nth-child(n+7){display:block}
+  .decor span:nth-child(7){left:calc(50% - 720px);top:20%;width:70px}
+  .decor span:nth-child(8){right:calc(50% - 730px);top:26%;width:72px}
+  .decor span:nth-child(9){left:calc(50% - 730px);top:84%;width:76px}
+  .decor span:nth-child(10){right:calc(50% - 560px);top:84%;width:80px}
+}
+@media print{.decor{display:none}}
 body.bare .bar{display:flex;position:static;max-width:760px;margin:0 auto;padding:16px 20px 4px;align-items:baseline;flex-wrap:wrap}
 body.bare .bar .by{font-family:var(--display);font-weight:500;font-size:14px;color:var(--quiet);text-decoration-color:var(--brown)}
 body.bare main{max-width:760px;margin:0 auto;padding:12px 20px 40px}
 .barefoot{max-width:760px;margin:0 auto;padding:0 20px 56px;font-size:13.5px;line-height:1.5;color:var(--quiet)}
 .barefoot a{color:var(--quiet)}
 </style>
+${s.bare?.fontsHref ? `<link href="${esc(s.bare.fontsHref)}" rel="stylesheet">` : ""}
+${s.bare?.vars ? `<style>:root{${Object.entries(s.bare.vars).map(([k, v]) => `--${k}:${v}`).join(";")}}</style>` : ""}
 ${s.head ?? ""}
 </head>
 ${s.bare ? `<body class="bare">
-<header class="bar"><a class="brand" href="/"><span class="name">${esc(s.bare.name)}</span></a>${s.bare.byline ? `<a class="by" href="${esc(s.bare.bylineUrl ?? "/")}">${esc(s.bare.byline)}</a>` : ""}</header>
+<header class="bar">${s.bare.quietName ? "" : `<a class="brand" href="/"><span class="name">${esc(s.bare.name)}</span></a>`}${s.bare.byline ? `<a class="by" href="${esc(s.bare.bylineUrl ?? "/")}">${s.bare.logo ? `<img src="${esc(s.bare.logo)}" alt="" width="96" height="83">` : ""}<span>${esc(s.bare.byline)}</span></a>` : ""}</header>
+${s.bare.decor ?? ""}
 <main>
 ${s.body}
 </main>

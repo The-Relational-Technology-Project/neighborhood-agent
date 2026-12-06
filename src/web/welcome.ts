@@ -8,6 +8,7 @@ import type { WelcomeInterest } from "../data/types.js";
 import type { PlanEvent, PlanGroup, PlanNote, PlanSpot, WelcomePlan } from "../welcome/plan.js";
 import { esc, layout } from "./html.js";
 import { shell } from "./pages.js";
+import { doodleStrip } from "./doodles.js";
 
 const STYLE = `<style>
 .wel-form{max-width:640px}
@@ -49,7 +50,21 @@ const placeOfState = (state: AppState) => (state.repo.placeMd.match(/^#\s+(.+)$/
 const siteOf = (state: AppState) => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
 
 /** The page on its own site: its name, who runs it, and where the agent lives (for the two links back). */
-export interface OwnSite { name: string; by?: string; byUrl?: string; about?: string; agentUrl: string; agentName: string; origin: string }
+export interface OwnSite { name: string; headline?: string; by?: string; byUrl?: string; byLogo?: string; about?: string; theme?: Record<string, string>; doodles?: string[]; agentUrl: string; agentName: string; origin: string }
+
+/** welcome.yml theme keys → the page's CSS variables. Colors must be hex; fonts are Google Fonts family names. */
+const COLOR_KEYS: Record<string, string> = { paper: "paper", card: "card", ink: "ink", quiet: "quiet", rule: "rule", accent: "amber", accent_soft: "amber-soft", accent_ink: "amber-ink", sun: "sun", sky: "sky", sky_soft: "sky-soft", link: "sky-ink", sand: "sand", line: "brown", hero_ink: "hero-ink" };
+function themeOf(theme: Record<string, string> | undefined): { vars?: Record<string, string>; fontsHref?: string } {
+  if (!theme || typeof theme !== "object") return {};
+  const vars: Record<string, string> = {};
+  for (const [key, to] of Object.entries(COLOR_KEYS)) { const v = String(theme[key] ?? ""); if (/^#[0-9a-f]{3,8}$/i.test(v)) vars[to] = v; }
+  const font = (k: string) => { const v = String(theme[k] ?? "").trim(); return /^[A-Za-z0-9 ]{2,40}$/.test(v) ? v : undefined; };
+  const hero = font("hero_font"), body = font("body_font");
+  if (body) { vars.body = `"${body}",ui-rounded,system-ui,sans-serif`; vars.display = vars.body; }
+  if (hero) { vars.hero = `"${hero}",${vars.body ?? "system-ui,sans-serif"}`; vars["hero-weight"] = "400"; }
+  const families = [hero ? `family=${hero.replace(/ /g, "+")}` : "", body ? `family=${body.replace(/ /g, "+")}:wght@400;500;600;700` : ""].filter(Boolean);
+  return { vars: Object.keys(vars).length ? vars : undefined, fontsHref: families.length ? `https://fonts.googleapis.com/css2?${families.join("&")}&display=swap` : undefined };
+}
 
 export function planHref(where: string, interests: string[], base = "/welcome"): string {
   const q = new URLSearchParams();
@@ -91,8 +106,10 @@ export function welcomePage(state: AppState, interests: WelcomeInterest[], plan:
   const own = opts.own;
   const base = own ? "/" : "/welcome";
   const agent = own ? own.agentUrl : "";
+  const front = !plan || !plan.found;
   const wrap = (title: string, body: string, head: string) => own
-    ? layout({ title: `${title} · ${own.name}`, siteName: own.name, siteUrl: own.origin, repoUrl: "", path: "/", body, head, bare: {
+    ? layout({ title: title === own.name ? title : `${title} · ${own.name}`, siteName: own.name, siteUrl: own.origin, repoUrl: "", path: "/", body, head, bare: {
+        ...themeOf(own.theme), decor: doodleStrip(own.doodles ?? []), logo: own.byLogo, quietName: front,
         name: own.name, byline: own.by ? `a service of the ${own.by}` : undefined, bylineUrl: own.byUrl,
         description: own.about ?? `A first-week plan for new neighbors in ${place}, by cross streets: what's on, your block, places to hang out and groups to join.`,
         footer: `${esc(own.name)} is ${own.by ? `a service of the ${own.byUrl ? `<a href="${esc(own.byUrl)}">${esc(own.by)}</a>` : esc(own.by)}, ` : ""}run by neighbors. It reads the neighborhood's shared notes and public calendars through <a href="${esc(own.agentUrl)}">${esc(own.agentName)}</a>. Nothing you type is kept.`,
@@ -101,12 +118,12 @@ export function welcomePage(state: AppState, interests: WelcomeInterest[], plan:
   if (!plan || !plan.found) {
     const body = `<div class="wel">
 <p class="stamp">New here?</p>
-<h1>Welcome to ${esc(place)}</h1>
+<h1>${own ? esc(own.headline ?? own.name) : `Welcome to ${esc(place)}`}</h1>
 <p class="sub">${esc(cfg.intro ?? "Tell us your cross streets and what you're into. You'll get a short plan: what's on this week, how to meet the people on your block, where neighbors hang out, and a few groups to try.")}</p>
 ${formHtml(state, interests, plan?.asked ?? "", picked, base, plan ? `Couldn't place "${plan.asked}". ${plan.hint ?? ""} Try a corner, like ${example(state)}.` : undefined)}
 <p class="note">Nothing you type here is kept. Your streets and picks only make the page.</p>
 </div>`;
-    return wrap(own ? `Welcome to ${place}` : "Welcome", body, STYLE);
+    return wrap(own ? own.name : "Welcome", body, STYLE);
   }
   const labels = plan.interests.map((i) => i.label);
   const anyEvents = plan.today.length || plan.tomorrow.length || plan.week.length;

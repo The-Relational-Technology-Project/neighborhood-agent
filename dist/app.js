@@ -121,7 +121,8 @@ export function createApp(state) {
         const host = hostOf(c);
         if (!site || !host || !hosts.includes(host))
             return undefined;
-        return { name: site.name ?? "Welcome", by: site.by, byUrl: site.by_url, about: site.about, agentUrl: (state.cfg.siteUrl ?? "https://knowy.org").replace(/\/$/, ""), agentName: siteName(), origin: new URL(c.req.url).protocol === "http:" && /^(localhost|127\.)/.test(host) ? new URL(c.req.url).origin : `https://${host}` };
+        const logo = site.by_logo && /^[\w.-]+\.(webp|png|jpg|svg)$/.test(site.by_logo) && state.brand.has(site.by_logo) ? `/brand/${site.by_logo}` : undefined;
+        return { name: site.name ?? "Welcome", headline: site.headline, by: site.by, byUrl: site.by_url, byLogo: logo, about: site.about, theme: site.theme, doodles: Array.isArray(site.doodles) ? site.doodles.map(String) : undefined, agentUrl: (state.cfg.siteUrl ?? "https://knowy.org").replace(/\/$/, ""), agentName: siteName(), origin: new URL(c.req.url).protocol === "http:" && /^(localhost|127\.)/.test(host) ? new URL(c.req.url).origin : `https://${host}` };
     };
     const welcomeGet = async (c) => {
         const own = ownSite(c);

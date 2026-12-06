@@ -160,7 +160,17 @@ export interface WelcomeConfig {
    * The landing page's own site, when it has one: a second domain pointed at this server. On that
    * host the page is served at "/" under this name, without the agent's menu or brand.
    */
-  site?: { host?: string | string[]; name?: string; by?: string; by_url?: string; about?: string };
+  site?: {
+    host?: string | string[]; name?: string; by?: string; by_url?: string; about?: string;
+    /** The big line on the front door. Default: the name. */
+    headline?: string;
+    /** A file in brand/ to show beside the byline: the logo of who runs it. */
+    by_logo?: string;
+    /** The site's own colors (hex) and fonts (Google Fonts family names). Any left out keep the agent's. */
+    theme?: Record<string, string>;
+    /** Which built-in margin drawings to show, by name (src/web/doodles.ts). */
+    doodles?: string[];
+  };
   /** The first thing to do: join the place's club. Shown as its own step near the top of every plan. */
   join?: { title?: string; text?: string; url?: string; link_label?: string };
   /** The one small thing the place asks a new neighbor to consider. */
