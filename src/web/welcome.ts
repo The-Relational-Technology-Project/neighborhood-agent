@@ -50,7 +50,7 @@ const placeOfState = (state: AppState) => (state.repo.placeMd.match(/^#\s+(.+)$/
 const siteOf = (state: AppState) => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
 
 /** The page on its own site: its name, who runs it, and where the agent lives (for the two links back). */
-export interface OwnSite { name: string; headline?: string; by?: string; byUrl?: string; byLogo?: string; about?: string; theme?: Record<string, string>; doodles?: string[]; agentUrl: string; agentName: string; origin: string }
+export interface OwnSite { name: string; headline?: string; by?: string; byUrl?: string; byLogo?: string; icon?: string; touchIcon?: string; socialImage?: string; about?: string; theme?: Record<string, string>; doodles?: string[]; agentUrl: string; agentName: string; origin: string }
 
 /** welcome.yml theme keys → the page's CSS variables. Colors must be hex; fonts are Google Fonts family names. */
 const COLOR_KEYS: Record<string, string> = { paper: "paper", card: "card", ink: "ink", quiet: "quiet", rule: "rule", accent: "amber", accent_soft: "amber-soft", accent_ink: "amber-ink", sun: "sun", sky: "sky", sky_soft: "sky-soft", link: "sky-ink", sand: "sand", line: "brown", hero_ink: "hero-ink" };
@@ -109,7 +109,7 @@ export function welcomePage(state: AppState, interests: WelcomeInterest[], plan:
   const front = !plan || !plan.found;
   const wrap = (title: string, body: string, head: string) => own
     ? layout({ title: title === own.name ? title : `${title} · ${own.name}`, siteName: own.name, siteUrl: own.origin, repoUrl: "", path: "/", body, head, bare: {
-        ...themeOf(own.theme), decor: doodleStrip(own.doodles ?? []), logo: own.byLogo, quietName: front,
+        ...themeOf(own.theme), decor: doodleStrip(own.doodles ?? []), logo: own.byLogo, icon: own.icon, touchIcon: own.touchIcon, image: own.socialImage, quietName: front,
         name: own.name, byline: own.by ? `a service of the ${own.by}` : undefined, bylineUrl: own.byUrl,
         description: own.about ?? `A first-week plan for new neighbors in ${place}, by cross streets: what's on, your block, places to hang out and groups to join.`,
         footer: `${esc(own.name)} is ${own.by ? `a service of the ${own.byUrl ? `<a href="${esc(own.byUrl)}">${esc(own.by)}</a>` : esc(own.by)}, ` : ""}run by neighbors. It reads the neighborhood's shared notes and public calendars through <a href="${esc(own.agentUrl)}">${esc(own.agentName)}</a>. Nothing you type is kept.`,

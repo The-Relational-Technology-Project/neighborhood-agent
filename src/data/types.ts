@@ -166,6 +166,10 @@ export interface WelcomeConfig {
     headline?: string;
     /** A file in brand/ to show beside the byline: the logo of who runs it. */
     by_logo?: string;
+    /** Files in brand/: the tab icon (square png), the home-screen icon (180px png), the link preview picture (1200x630). */
+    icon?: string;
+    touch_icon?: string;
+    social_image?: string;
     /** The site's own colors (hex) and fonts (Google Fonts family names). Any left out keep the agent's. */
     theme?: Record<string, string>;
     /** Which built-in margin drawings to show, by name (src/web/doodles.ts). */

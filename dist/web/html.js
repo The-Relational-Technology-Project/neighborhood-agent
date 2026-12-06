@@ -19,18 +19,20 @@ export function layout(s) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#fdf8ec">
+<meta name="theme-color" content="${esc(s.bare?.vars?.paper ?? "#fdf8ec")}">
 <meta name="format-detection" content="telephone=no">
 <title>${esc(s.title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${s.bare ? esc(s.title) : `${esc(s.siteName)}${s.tagline ? ` · ${esc(s.tagline)}` : ""}`}">
 <meta property="og:description" content="${esc(description)}">
-${has("og.jpg") ? `<meta property="og:image" content="${esc(site)}/og.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
+${s.bare?.image || has("og.jpg") ? `<meta property="og:image" content="${esc(site)}${esc(s.bare?.image ?? "/og.jpg")}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:image" content="${esc(site)}${esc(s.bare?.image ?? "/og.jpg")}">` : ""}
+<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(s.bare?.name ?? s.siteName)}">
 <meta property="og:url" content="${esc(site)}${esc(s.path)}">
 <meta name="twitter:card" content="summary_large_image">
-${has("favicon.png") ? '<link rel="icon" href="/favicon.png" type="image/png">' : ""}
-${has("apple-touch-icon.png") ? '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' : ""}
+${s.bare?.icon ? `<link rel="icon" href="${esc(s.bare.icon)}" type="image/png">` : has("favicon.png") ? '<link rel="icon" href="/favicon.png" type="image/png">' : ""}
+${s.bare?.touchIcon ? `<link rel="apple-touch-icon" href="${esc(s.bare.touchIcon)}">` : has("apple-touch-icon.png") ? '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' : ""}
 ${s.bare ? "" : '<link rel="manifest" href="/manifest.webmanifest">'}
 ${s.path === "/" && has("logo.webp") ? '<link rel="preload" href="/brand/logo.webp" as="image" type="image/webp">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com">

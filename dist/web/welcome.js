@@ -101,7 +101,7 @@ export function welcomePage(state, interests, plan, picked, opts) {
     const front = !plan || !plan.found;
     const wrap = (title, body, head) => own
         ? layout({ title: title === own.name ? title : `${title} · ${own.name}`, siteName: own.name, siteUrl: own.origin, repoUrl: "", path: "/", body, head, bare: {
-                ...themeOf(own.theme), decor: doodleStrip(own.doodles ?? []), logo: own.byLogo, quietName: front,
+                ...themeOf(own.theme), decor: doodleStrip(own.doodles ?? []), logo: own.byLogo, icon: own.icon, touchIcon: own.touchIcon, image: own.socialImage, quietName: front,
                 name: own.name, byline: own.by ? `a service of the ${own.by}` : undefined, bylineUrl: own.byUrl,
                 description: own.about ?? `A first-week plan for new neighbors in ${place}, by cross streets: what's on, your block, places to hang out and groups to join.`,
                 footer: `${esc(own.name)} is ${own.by ? `a service of the ${own.byUrl ? `<a href="${esc(own.byUrl)}">${esc(own.by)}</a>` : esc(own.by)}, ` : ""}run by neighbors. It reads the neighborhood's shared notes and public calendars through <a href="${esc(own.agentUrl)}">${esc(own.agentName)}</a>. Nothing you type is kept.`,

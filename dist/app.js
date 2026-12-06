@@ -39,8 +39,13 @@ export function createApp(state) {
         return c.body(new Uint8Array(data), 200, { "content-type": BRAND_TYPES[file.split(".").pop()], "cache-control": "public, max-age=86400, stale-while-revalidate=604800" });
     }
     app.get("/brand/:file", (c) => brandFile(c, c.req.param("file")));
-    for (const f of ["favicon.png", "apple-touch-icon.png", "og.jpg"])
-        app.get(`/${f}`, (c) => brandFile(c, f));
+    /** On the welcome site's own host the icons are its own, at the addresses browsers ask for unprompted. */
+    const OWN_ICON = { "favicon.png": "icon", "favicon.ico": "icon", "apple-touch-icon.png": "touchIcon", "apple-touch-icon-precomposed.png": "touchIcon" };
+    for (const f of ["favicon.png", "favicon.ico", "apple-touch-icon.png", "apple-touch-icon-precomposed.png", "og.jpg"])
+        app.get(`/${f}`, (c) => {
+            const own = OWN_ICON[f] ? ownSite(c)?.[OWN_ICON[f]] : undefined;
+            return brandFile(c, own ? own.replace("/brand/", "") : f);
+        });
     app.get("/manifest.webmanifest", (c) => {
         const name = state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
         const icons = [["apple-touch-icon.png", "180x180"], ["icon-512.png", "512x512"]].filter(([f]) => state.brand.has(f)).map(([f, sizes]) => ({ src: `/brand/${f}`, sizes, type: "image/png" }));
@@ -121,8 +126,9 @@ export function createApp(state) {
         const host = hostOf(c);
         if (!site || !host || !hosts.includes(host))
             return undefined;
-        const logo = site.by_logo && /^[\w.-]+\.(webp|png|jpg|svg)$/.test(site.by_logo) && state.brand.has(site.by_logo) ? `/brand/${site.by_logo}` : undefined;
-        return { name: site.name ?? "Welcome", headline: site.headline, by: site.by, byUrl: site.by_url, byLogo: logo, about: site.about, theme: site.theme, doodles: Array.isArray(site.doodles) ? site.doodles.map(String) : undefined, agentUrl: (state.cfg.siteUrl ?? "https://knowy.org").replace(/\/$/, ""), agentName: siteName(), origin: new URL(c.req.url).protocol === "http:" && /^(localhost|127\.)/.test(host) ? new URL(c.req.url).origin : `https://${host}` };
+        const file = (f) => (f && /^[\w.-]+\.(webp|png|jpg|svg)$/.test(f) && state.brand.has(f) ? `/brand/${f}` : undefined);
+        const logo = file(site.by_logo);
+        return { name: site.name ?? "Welcome", headline: site.headline, by: site.by, byUrl: site.by_url, byLogo: logo, icon: file(site.icon), touchIcon: file(site.touch_icon) ?? file(site.icon), socialImage: file(site.social_image), about: site.about, theme: site.theme, doodles: Array.isArray(site.doodles) ? site.doodles.map(String) : undefined, agentUrl: (state.cfg.siteUrl ?? "https://knowy.org").replace(/\/$/, ""), agentName: siteName(), origin: new URL(c.req.url).protocol === "http:" && /^(localhost|127\.)/.test(host) ? new URL(c.req.url).origin : `https://${host}` };
     };
     const welcomeGet = async (c) => {
         const own = ownSite(c);

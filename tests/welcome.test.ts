@@ -55,6 +55,17 @@ describe("the landing page for a new neighbor", () => {
     expect(front).toContain("a service of the Elsewhere Club");
     expect(front).toContain('<form method="get" action="/"');
     expect(front).not.toContain('id="menu"');
+    // Its own tab icon and link preview, when the place's brand folder has them; never the agent's.
+    expect(front).not.toContain('href="/favicon.png"');
+    const anyBrand = [...state.brand].find((f) => /\.(png|jpg)$/.test(f));
+    if (anyBrand) {
+      state.repo.welcome.site = { ...state.repo.welcome.site, icon: anyBrand, social_image: anyBrand, touch_icon: "../nope.png" };
+      const branded = await (await app.request("/", { headers: { host: "welcome.example" } })).text();
+      expect(branded).toContain(`<link rel="icon" href="/brand/${anyBrand}"`);
+      expect(branded).toContain(`<meta property="og:image" content="https://welcome.example/brand/${anyBrand}">`);
+      expect(branded).toContain(`<link rel="apple-touch-icon" href="/brand/${anyBrand}">`);
+      expect((await app.request("/favicon.ico", { headers: { host: "welcome.example" } })).status).toBe(200);
+    }
     const ownPlan = await (await app.request(`/?where=${encodeURIComponent(where)}`, { headers: { host: "welcome.example" } })).text();
     expect(ownPlan).toContain('href="https://club.example/join"');
     expect(ownPlan).toContain('action="/send#send"');

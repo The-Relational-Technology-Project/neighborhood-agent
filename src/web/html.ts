@@ -8,7 +8,7 @@ export const esc = (s: unknown): string =>
 
 export interface Shell { title: string; siteName: string; tagline?: string; placeName?: string; siteUrl?: string; brand?: Set<string>; repoUrl: string; path: string; body: string; head?: string; bare?: Bare }
 /** A page on a place's own second site (the welcome site): its own name and footer, no menu, nothing of the agent's chrome. */
-export interface Bare { name: string; byline?: string; bylineUrl?: string; description: string; footer: string; /** Hide the name in the bar (the page's own headline carries it). */ quietName?: boolean; logo?: string; /** CSS custom properties that restyle the page, already validated. */ vars?: Record<string, string>; fontsHref?: string; decor?: string }
+export interface Bare { name: string; byline?: string; bylineUrl?: string; description: string; footer: string; /** Hide the name in the bar (the page's own headline carries it). */ quietName?: boolean; logo?: string; /** CSS custom properties that restyle the page, already validated. */ vars?: Record<string, string>; fontsHref?: string; decor?: string; /** Brand files for the tab icon, the home-screen icon and the link preview (1200x630), as paths. */ icon?: string; touchIcon?: string; image?: string }
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const PROMISE = 'Public local sources · keeps nothing you type · <a href="/about">How it works</a>';
@@ -27,18 +27,20 @@ export function layout(s: Shell): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#fdf8ec">
+<meta name="theme-color" content="${esc(s.bare?.vars?.paper ?? "#fdf8ec")}">
 <meta name="format-detection" content="telephone=no">
 <title>${esc(s.title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${s.bare ? esc(s.title) : `${esc(s.siteName)}${s.tagline ? ` · ${esc(s.tagline)}` : ""}`}">
 <meta property="og:description" content="${esc(description)}">
-${has("og.jpg") ? `<meta property="og:image" content="${esc(site)}/og.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">` : ""}
+${s.bare?.image || has("og.jpg") ? `<meta property="og:image" content="${esc(site)}${esc(s.bare?.image ?? "/og.jpg")}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:image" content="${esc(site)}${esc(s.bare?.image ?? "/og.jpg")}">` : ""}
+<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(s.bare?.name ?? s.siteName)}">
 <meta property="og:url" content="${esc(site)}${esc(s.path)}">
 <meta name="twitter:card" content="summary_large_image">
-${has("favicon.png") ? '<link rel="icon" href="/favicon.png" type="image/png">' : ""}
-${has("apple-touch-icon.png") ? '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' : ""}
+${s.bare?.icon ? `<link rel="icon" href="${esc(s.bare.icon)}" type="image/png">` : has("favicon.png") ? '<link rel="icon" href="/favicon.png" type="image/png">' : ""}
+${s.bare?.touchIcon ? `<link rel="apple-touch-icon" href="${esc(s.bare.touchIcon)}">` : has("apple-touch-icon.png") ? '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' : ""}
 ${s.bare ? "" : '<link rel="manifest" href="/manifest.webmanifest">'}
 ${s.path === "/" && has("logo.webp") ? '<link rel="preload" href="/brand/logo.webp" as="image" type="image/webp">' : ""}
 <link rel="preconnect" href="https://fonts.googleapis.com">
