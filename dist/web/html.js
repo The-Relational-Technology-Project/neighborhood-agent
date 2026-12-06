@@ -235,7 +235,6 @@ body.bare .bar{align-items:center}
 body.bare .by{display:inline-flex;align-items:center;gap:10px}
 body.bare .bar .by{margin-left:auto}
 body.bare .by img{width:96px;height:auto}
-@media (min-width:700px){body.bare main{padding-top:28px}}
 .bybelow{max-width:760px;margin:0 auto;padding:0 20px 20px}
 body.bare .bar .brand .name,body.bare h1{font-family:var(--hero,var(--display));font-weight:var(--hero-weight,600);color:var(--hero-ink,var(--ink))}
 body.bare .bar .brand .name{font-size:18px}
@@ -269,6 +268,9 @@ body.bare .bar{display:flex;position:static;max-width:760px;margin:0 auto;paddin
 body.bare .by{font-family:var(--display);font-weight:500;font-size:14px;color:var(--quiet);text-decoration-color:var(--brown)}
 body.bare main{max-width:760px;margin:0 auto;padding:12px 20px 40px}
 .barefoot{max-width:760px;margin:0 auto;padding:0 20px 56px;font-size:13.5px;line-height:1.5;color:var(--quiet)}
+@media (min-width:900px){body.bare main,body.bare .bar,.bybelow,.barefoot{max-width:840px}}
+@media (min-width:1320px){body.bare main{padding-top:64px}body.bare .bar+.decor+main{padding-top:20px}}
+@media (min-width:700px){body.bare main{padding-top:28px}}
 .barefoot a{color:var(--quiet)}
 </style>
 ${s.bare?.fontsHref ? `<link href="${esc(s.bare.fontsHref)}" rel="stylesheet">` : ""}

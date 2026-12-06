@@ -15,6 +15,7 @@ const STYLE = `<style>
 .bubbles{border:0;padding:0;margin:16px 0 0;min-width:0}
 .wel-form .go{position:sticky;bottom:0;z-index:2;margin:0;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 40%)}
 body.bare .sub{margin-bottom:16px}
+@media (min-width:700px){body.bare .sub{max-width:720px;margin-bottom:30px}body.bare .wel-form{max-width:720px}body.bare .bubbles{margin-top:30px}body.bare .wel-form .go{padding-top:20px;padding-bottom:20px}}
 .bubbles legend{font-family:var(--display);font-weight:600;font-size:14px;color:var(--quiet);padding:0;margin-bottom:10px}
 .bubwrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;padding:6px 0 8px}
 .bub{--d:84px;position:relative;width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;text-align:center;margin:-3px 0;padding:10px;cursor:pointer;
@@ -81,6 +82,9 @@ function example(state: AppState): string {
   return b && b.streets.length >= 2 ? `${b.streets[0]} and ${b.streets[1]}` : "Your street and the nearest cross street";
 }
 
+/** Keep a name on one line: its spaces become non-breaking wherever it appears in already-escaped text. */
+const keepTogether = (html: string, names: Array<string | undefined>) => names.filter((n): n is string => Boolean(n && n.includes(" "))).reduce((t, n) => t.split(esc(n)).join(esc(n).replace(/ /g, "&nbsp;")), html);
+
 function formHtml(state: AppState, interests: WelcomeInterest[], where: string, picked: string[], base: string, error?: string): string {
   const on = new Set(picked);
   return `<form method="get" action="${base}" class="wel-form">
@@ -122,7 +126,7 @@ export function welcomePage(state: AppState, interests: WelcomeInterest[], plan:
     const body = `<div class="wel">
 <p class="stamp">New here?</p>
 <h1>${own ? esc(own.headline ?? own.name) : `Welcome to ${esc(place)}`}</h1>
-<p class="sub">${esc(cfg.intro ?? "Tell us your cross streets and what you're into. You'll get a short plan: what's on this week, how to meet the people on your block, where neighbors hang out, and a few groups to try.")}</p>
+<p class="sub">${keepTogether(esc(cfg.intro ?? "Tell us your cross streets and what you're into. You'll get a short plan: what's on this week, how to meet the people on your block, where neighbors hang out, and a few groups to try."), [own?.by, own?.name])}</p>
 ${formHtml(state, interests, plan?.asked ?? "", picked, base, plan ? `Couldn't place "${plan.asked}". ${plan.hint ?? ""} Try a corner, like ${example(state)}.` : undefined)}
 <p class="note">Nothing you type here is kept. Your streets and picks only make the page.</p>
 </div>`;
