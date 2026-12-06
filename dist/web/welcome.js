@@ -3,17 +3,20 @@ import { shell } from "./pages.js";
 import { doodleStrip } from "./doodles.js";
 const STYLE = `<style>
 .wel-form{max-width:640px}
-.bubbles{border:0;padding:0;margin:22px 0 6px;min-width:0}
+.bubbles{border:0;padding:0;margin:16px 0 0;min-width:0}
+.wel-form .go{position:sticky;bottom:0;z-index:2;margin:0;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 40%)}
+body.bare .sub{margin-bottom:16px}
 .bubbles legend{font-family:var(--display);font-weight:600;font-size:14px;color:var(--quiet);padding:0;margin-bottom:10px}
-.bubwrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;padding:8px 0 14px}
-.bub{--d:104px;position:relative;width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;text-align:center;margin:-3px 0;padding:10px;cursor:pointer;
-  font-family:var(--display);font-weight:600;font-size:14.5px;line-height:1.15;color:var(--ink);background:var(--amber-soft);border:2px solid transparent;
+.bubwrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;padding:6px 0 8px}
+.bub{--d:84px;position:relative;width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;text-align:center;margin:-3px 0;padding:10px;cursor:pointer;
+  font-family:var(--display);font-weight:600;font-size:13px;line-height:1.15;color:var(--ink);background:var(--amber-soft);border:2px solid transparent;
   transition:transform .15s ease,background .15s ease,box-shadow .15s ease;animation:bob 6s ease-in-out infinite;user-select:none;-webkit-user-select:none}
-.bub.s1{--d:86px;font-size:13px}.bub.s3{--d:124px;font-size:16px}
+.bub.s1{--d:70px;font-size:12px}.bub.s3{--d:98px;font-size:14px}
+@media (min-width:700px){.bub{--d:96px;font-size:14px}.bub.s1{--d:80px;font-size:12.5px}.bub.s3{--d:112px;font-size:15.5px}}
 .bub:nth-child(4n+2){background:var(--sky-soft);animation-delay:-1.5s}
-.bub:nth-child(4n+3){background:var(--sand);animation-delay:-3s;margin-top:14px}
+.bub:nth-child(4n+3){background:var(--sand);animation-delay:-3s;margin-top:8px}
 .bub:nth-child(4n){background:#fbe3d6;animation-delay:-4.5s}
-.bub:nth-child(5n+1){margin-top:-12px}
+.bub:nth-child(5n+1){margin-top:-8px}
 .bub input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
 .bub:hover{transform:scale(1.05)}
 .bub:has(input:checked){background:var(--sun);border-color:var(--amber-ink);box-shadow:0 4px 0 var(--amber);transform:scale(1.08);animation-play-state:paused}
@@ -80,9 +83,9 @@ function formHtml(state, interests, where, picked, base, error) {
 ${error ? `<p class="err">${esc(error)}</p>` : ""}
 <label for="w-where">Your cross streets <small>(no house number)</small></label>
 <input type="text" id="w-where" name="where" maxlength="200" required value="${esc(where)}" placeholder="${esc(example(state))}" autocomplete="off" enterkeyhint="go">
-${interests.length ? `<fieldset class="bubbles"><legend>Tap what sounds like you. Skip it if you'd rather.</legend>
+${interests.length ? `<fieldset class="bubbles"><legend>Tap into what interests you. Or skip it!</legend>
 <div class="bubwrap">${interests.map((i) => `<label class="bub s${i.size ?? 2}"><input type="checkbox" name="i" value="${esc(i.id)}"${on.has(i.id) ? " checked" : ""}><span>${esc(i.label)}</span></label>`).join("")}</div></fieldset>` : ""}
-<p style="margin:14px 0 0"><button type="submit">Make my plan</button></p>
+<p class="go"><button type="submit">Make my plan</button></p>
 </form>`;
 }
 const evItem = (e) => `<li><b class="t">${esc(e.when)}</b><a href="${esc(e.url)}">${esc(e.title)}</a><small>${esc([e.location, e.far].filter(Boolean).join(" · "))}${e.location || e.far ? " · " : ""}${esc(e.source)}</small></li>`;

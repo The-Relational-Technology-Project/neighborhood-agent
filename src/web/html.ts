@@ -238,13 +238,16 @@ body.home .composer{flex:0 0 auto;padding-bottom:max(12px,env(safe-area-inset-bo
   body.home .composer{padding-bottom:24px}
   .txt{max-width:80%}
 }
-body.bare{display:block;position:relative;overflow-x:hidden}
+body.bare{display:block;position:relative;overflow-x:clip}
 body.bare .bar{align-items:center}
-body.bare .bar .by{display:flex;align-items:center;gap:10px;margin-left:auto}
-body.bare .bar .by img{width:96px;height:auto}
+body.bare .by{display:inline-flex;align-items:center;gap:10px}
+body.bare .bar .by{margin-left:auto}
+body.bare .by img{width:96px;height:auto}
+@media (min-width:700px){body.bare main{padding-top:28px}}
+.bybelow{max-width:760px;margin:0 auto;padding:0 20px 20px}
 body.bare .bar .brand .name,body.bare h1{font-family:var(--hero,var(--display));font-weight:var(--hero-weight,600);color:var(--hero-ink,var(--ink))}
 body.bare .bar .brand .name{font-size:18px}
-body.bare main{position:relative;z-index:1}
+body.bare main{position:relative;z-index:1;overflow:visible}
 .decor{--d-blue:var(--sky-ink);--d-orange:var(--amber);--d-green:#2f9e58;--d-red:#e2483d;--d-ink:var(--ink);display:flex;justify-content:space-between;align-items:flex-end;gap:6px;max-width:760px;margin:0 auto;padding:10px 20px 0;pointer-events:none}
 .decor span{flex:0 1 46px;animation:drift 7s ease-in-out infinite}
 .decor span:nth-child(2n){animation-delay:-2.3s}.decor span:nth-child(3n){animation-delay:-4.6s}
@@ -271,7 +274,7 @@ body.bare main{position:relative;z-index:1}
 }
 @media print{.decor{display:none}}
 body.bare .bar{display:flex;position:static;max-width:760px;margin:0 auto;padding:16px 20px 4px;align-items:baseline;flex-wrap:wrap}
-body.bare .bar .by{font-family:var(--display);font-weight:500;font-size:14px;color:var(--quiet);text-decoration-color:var(--brown)}
+body.bare .by{font-family:var(--display);font-weight:500;font-size:14px;color:var(--quiet);text-decoration-color:var(--brown)}
 body.bare main{max-width:760px;margin:0 auto;padding:12px 20px 40px}
 .barefoot{max-width:760px;margin:0 auto;padding:0 20px 56px;font-size:13.5px;line-height:1.5;color:var(--quiet)}
 .barefoot a{color:var(--quiet)}
@@ -281,11 +284,12 @@ ${s.bare?.vars ? `<style>:root{${Object.entries(s.bare.vars).map(([k, v]) => `--
 ${s.head ?? ""}
 </head>
 ${s.bare ? `<body class="bare">
-<header class="bar">${s.bare.quietName ? "" : `<a class="brand" href="/"><span class="name">${esc(s.bare.name)}</span></a>`}${s.bare.byline ? `<a class="by" href="${esc(s.bare.bylineUrl ?? "/")}">${s.bare.logo ? `<img src="${esc(s.bare.logo)}" alt="" width="96" height="83">` : ""}<span>${esc(s.bare.byline)}</span></a>` : ""}</header>
+${s.bare.quietName ? "" : `<header class="bar"><a class="brand" href="/"><span class="name">${esc(s.bare.name)}</span></a>${s.bare!.byline ? `<a class="by" href="${esc(s.bare.bylineUrl ?? "/")}">${s.bare.logo ? `<img src="${esc(s.bare.logo)}" alt="" width="96" height="83">` : ""}<span>${esc(s.bare.byline)}</span></a>` : ""}</header>`}
 ${s.bare.decor ?? ""}
 <main>
 ${s.body}
 </main>
+${s.bare.quietName && s.bare.byline ? `<p class="bybelow">${s.bare!.byline ? `<a class="by" href="${esc(s.bare.bylineUrl ?? "/")}">${s.bare.logo ? `<img src="${esc(s.bare.logo)}" alt="" width="96" height="83">` : ""}<span>${esc(s.bare.byline)}</span></a>` : ""}</p>` : ""}
 <footer class="barefoot">${s.bare.footer}</footer>
 ` : `<body${s.path === "/" ? ' class="home"' : ""}>
 <header class="bar">
