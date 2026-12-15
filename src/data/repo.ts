@@ -289,6 +289,7 @@ export async function loadRepo(root: string): Promise<DataRepo> {
     profile: parseProfile(await readText(path.join(root, "agent.yml")), loadErrors),
     behaviorMd: await readText(path.join(root, "behavior.md")),
     aboutMd: await readText(path.join(root, "about.md")),
+    themeCss: await readText(path.join(root, "brand", "theme.css")),
     stewardsMd: await readText(path.join(root, "STEWARDS.md")),
     welcomeMd: await readText(path.join(root, "welcome.md")),
     welcome: parseWelcome(await readText(path.join(root, "welcome.yml")), loadErrors),

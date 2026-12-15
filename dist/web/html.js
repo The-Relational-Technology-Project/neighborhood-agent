@@ -4,6 +4,28 @@
  * for reading. Mobile first; most neighbors open this from a chat link.
  */
 export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const THEME_COLORS = ["paper", "card", "ink", "quiet", "rule", "amber", "amber-soft", "amber-ink", "sun", "sky", "sky-soft", "sky-ink", "sand", "brown", "grass"];
+/** Check a theme from agent.yml: hex colors for known variables, plain family names, a Google Fonts address. */
+export function pageTheme(theme, css) {
+    const vars = {};
+    for (const k of THEME_COLORS) {
+        const v = String(theme?.colors?.[k] ?? "");
+        if (/^#[0-9a-f]{3,8}$/i.test(v))
+            vars[k] = v;
+    }
+    const family = (v) => (/^[A-Za-z0-9 ]{2,40}$/.test(String(v ?? "").trim()) ? String(v).trim() : undefined);
+    const display = family(theme?.fonts?.display), body = family(theme?.fonts?.body);
+    if (body)
+        vars.body = `"${body}",system-ui,-apple-system,sans-serif`;
+    if (display)
+        vars.display = `"${display}",${body ? `"${body}",` : ""}system-ui,sans-serif`;
+    const href = String(theme?.fonts?.href ?? "");
+    const fontsHref = /^https:\/\/fonts\.googleapis\.com\/css2\?[\w=&:;,@.+%-]+$/.test(href) ? href : undefined;
+    const own = (css ?? "").replace(/<\/?style/gi, "").replace(/@import[^;]*;/gi, "").trim();
+    if (!Object.keys(vars).length && !fontsHref && !own)
+        return undefined;
+    return { vars: Object.keys(vars).length ? vars : undefined, fontsHref, css: own || undefined };
+}
 const FONTS = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const PROMISE = 'Public local sources · keeps nothing you type · <a href="/about">How it works</a>';
 export const promiseLine = (cls = "promise", text) => `<p class="${cls}">${text ? `${esc(text)} · <a href="/about">How it works</a>` : PROMISE}</p>`;
@@ -19,7 +41,7 @@ export function layout(s) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="${esc(s.bare?.vars?.paper ?? "#fdf8ec")}">
+<meta name="theme-color" content="${esc(s.bare?.vars?.paper ?? s.theme?.vars?.paper ?? "#fdf8ec")}">
 <meta name="format-detection" content="telephone=no">
 <title>${esc(s.title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -274,6 +296,9 @@ body.bare main{max-width:760px;margin:0 auto;padding:12px 20px 40px}
 .barefoot a{color:var(--quiet)}
 </style>
 ${s.bare?.fontsHref ? `<link href="${esc(s.bare.fontsHref)}" rel="stylesheet">` : ""}
+${!s.bare && s.theme?.fontsHref ? `<link href="${esc(s.theme.fontsHref)}" rel="stylesheet">` : ""}
+${!s.bare && s.theme?.vars ? `<style>:root{${Object.entries(s.theme.vars).map(([k, v]) => `--${k}:${v}`).join(";")}}</style>` : ""}
+${!s.bare && s.theme?.css ? `<style>${s.theme.css}</style>` : ""}
 ${s.bare?.vars ? `<style>:root{${Object.entries(s.bare.vars).map(([k, v]) => `--${k}:${v}`).join(";")}}</style>` : ""}
 ${s.head ?? ""}
 </head>

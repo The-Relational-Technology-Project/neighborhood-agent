@@ -1,4 +1,4 @@
-import { esc, layout, md, promiseLine } from "./html.js";
+import { esc, layout, md, pageTheme, promiseLine } from "./html.js";
 function siteName(state) {
     const m = state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/);
     return m?.[1] ?? "Neighborhood agent";
@@ -14,7 +14,7 @@ function placeName(state) {
     const m = state.repo.placeMd.match(/^#\s+(.+)$/m);
     return m?.[1] ?? "this neighborhood";
 }
-export const shell = (state, path, title, body, head) => layout({ title: path === "/" ? `${siteName(state)}${tagline(state) ? ` · ${tagline(state)}` : ""}` : `${title} · ${siteName(state)}`, siteName: siteName(state), tagline: tagline(state), placeName: placeName(state), siteUrl: state.cfg.siteUrl, brand: state.brand, repoUrl: state.github.repoUrl, path, body, head, nav: state.repo.profile?.nav, blurb: state.repo.profile?.blurb, promise: state.repo.profile?.home?.promise, licenseLine: state.repo.profile?.license_line });
+export const shell = (state, path, title, body, head) => layout({ title: path === "/" ? `${siteName(state)}${tagline(state) ? ` · ${tagline(state)}` : ""}` : `${title} · ${siteName(state)}`, siteName: siteName(state), tagline: tagline(state), placeName: placeName(state), siteUrl: state.cfg.siteUrl, brand: state.brand, repoUrl: state.github.repoUrl, path, body, head, nav: state.repo.profile?.nav, blurb: state.repo.profile?.blurb, promise: state.repo.profile?.home?.promise, licenseLine: state.repo.profile?.license_line, theme: pageTheme(state.repo.profile?.theme, state.repo.profile ? state.repo.themeCss : undefined) });
 /** The words for the people this place talks with: "neighbors" unless agent.yml says otherwise. */
 const people = (state) => state.repo.profile?.words?.people ?? "neighbors";
 /** One compact line of the most-asked vital signs; the full set is on /sources. */

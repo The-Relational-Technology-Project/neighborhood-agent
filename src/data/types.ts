@@ -50,6 +50,14 @@ export interface Profile {
   topics?: string[];
   /** What a person can send in through the chat. Default: correction and source. */
   drafts?: string[];
+  /**
+   * The place's own look. `colors` sets the page's CSS variables by name (paper, card, ink, quiet,
+   * rule, amber, amber-soft, amber-ink, sun, sky, sky-soft, sky-ink, sand, brown, grass), hex only.
+   * `fonts.display` and `fonts.body` are family names; `fonts.href` is the Google Fonts stylesheet
+   * that loads them. For anything more, the data repo's brand/theme.css is added after the page's
+   * own styles.
+   */
+  theme?: { colors?: Record<string, string>; fonts?: { display?: string; body?: string; href?: string } };
   /** Where a contribution goes when the person taps yes: a review queue that takes a JSON POST. */
   contribute?: { url?: string; types?: string[]; reviewed_by?: string };
 }
@@ -295,6 +303,8 @@ export interface DataRepo {
   profile?: Profile;
   /** behavior.md: the place's own behavior, used in place of the neighborhood one when agent.yml is present. */
   behaviorMd: string;
+  /** brand/theme.css: the place's own styles, added after the page's. Empty when it has none. */
+  themeCss: string;
   /** about.md: the place's own about page, when it has one. */
   aboutMd: string;
   stewardsMd: string;
