@@ -20,7 +20,10 @@ function placeName(state: AppState): string {
 }
 
 export const shell = (state: AppState, path: string, title: string, body: string, head?: string) =>
-  layout({ title: path === "/" ? `${siteName(state)}${tagline(state) ? ` · ${tagline(state)}` : ""}` : `${title} · ${siteName(state)}`, siteName: siteName(state), tagline: tagline(state), placeName: placeName(state), siteUrl: state.cfg.siteUrl, brand: state.brand, repoUrl: state.github.repoUrl, path, body, head });
+  layout({ title: path === "/" ? `${siteName(state)}${tagline(state) ? ` · ${tagline(state)}` : ""}` : `${title} · ${siteName(state)}`, siteName: siteName(state), tagline: tagline(state), placeName: placeName(state), siteUrl: state.cfg.siteUrl, brand: state.brand, repoUrl: state.github.repoUrl, path, body, head, nav: state.repo.profile?.nav, blurb: state.repo.profile?.blurb, promise: state.repo.profile?.home?.promise, licenseLine: state.repo.profile?.license_line });
+
+/** The words for the people this place talks with: "neighbors" unless agent.yml says otherwise. */
+const people = (state: AppState) => state.repo.profile?.words?.people ?? "neighbors";
 
 /** One compact line of the most-asked vital signs; the full set is on /sources. */
 export function vitalLine(signs: VitalSign[]): string {
@@ -46,20 +49,23 @@ export function homePage(state: AppState): string {
   const logo = state.brand.has("logo.webp")
     ? `<img src="/brand/logo.webp" alt="${esc(siteName(state))}" width="250" height="236" fetchpriority="high">`
     : `<h1>${esc(siteName(state))}</h1>`;
+  const home = state.repo.profile?.home;
+  // What the chat script says while it works and on the card, for a place with its own words.
+  const words = state.repo.profile ? `<script>window.AGENT_WORDS=${JSON.stringify({ searching: `checking ${state.repo.profile.words?.notes ?? "the notes"}…`, standing: `${(state.repo.profile.contribute?.reviewed_by ?? "A steward").replace(/^./, (c) => c.toUpperCase())} looks it over before it’s added. Once added, it’s public. Nothing else from this chat is kept.` }).replace(/</g, "\\u003c")}</script>` : "";
   const body = `
 <div class="chat" id="log" role="log" aria-live="polite">
-  <div class="hero" id="hero">${logo}${tagline(state) ? `<p class="tagline">${esc(tagline(state))}</p>` : ""}${promiseLine()}<div data-vline></div></div>
-  <div class="msg a"><span class="who a">${esc(siteName(state))}</span><span class="txt">${ready ? "Ask me something about the neighborhood! I'll share what I know and point you to neighbors." : "I'm not connected to a model yet, so I can't answer. The sources page shows what I read."}</span></div>
+  <div class="hero" id="hero">${logo}${tagline(state) ? `<p class="tagline">${esc(tagline(state))}</p>` : ""}${promiseLine("promise", home?.promise)}<div data-vline></div></div>
+  <div class="msg a"><span class="who a">${esc(siteName(state))}</span><span class="txt">${ready ? esc(home?.greeting ?? "Ask me something about the neighborhood! I'll share what I know and point you to neighbors.") : "I'm not connected to a model yet, so I can't answer. The sources page shows what I read."}</span></div>
 </div>
 <div class="composer">
-${ready ? `<div class="suggest" id="suggest">${SUGGESTIONS.map((q) => `<button type="button">${esc(q)}</button>`).join("")}</div>` : ""}
+${ready ? `<div class="suggest" id="suggest">${(home?.suggestions?.length ? home.suggestions : SUGGESTIONS).map((q) => `<button type="button">${esc(q)}</button>`).join("")}</div>` : ""}
 ${ready && state.repo.blocks.length ? `<div class="near" id="near" hidden></div>` : ""}
 <form class="ask" id="ask">
-  <textarea id="q" rows="1" placeholder="Ask the neighborhood" aria-label="Your question" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" ${ready ? "" : "disabled"}></textarea>
+  <textarea id="q" rows="1" placeholder="${esc(home?.placeholder ?? "Ask the neighborhood")}" aria-label="Your question" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" ${ready ? "" : "disabled"}></textarea>
   <button id="send" type="submit" ${ready ? "" : "disabled"}>Ask</button>
 </form>
 </div>
-<script src="/chat.js" defer></script>`;
+${words}<script src="/chat.js" defer></script>`;
   return shell(state, "/", "Ask", body);
 }
 
@@ -75,6 +81,17 @@ function placeSections(state: AppState): string {
 
 export function aboutPage(state: AppState): string {
   const stewards = state.repo.stewardsMd.match(/\|[\s\S]*?\n\n/)?.[0] ?? "";
+  // A place that wrote its own about page (about.md): its words, then who looks after it.
+  if (state.repo.profile && state.repo.aboutMd.trim()) {
+    return shell(state, "/about", "About", `
+<p class="stamp">About</p>
+<h1>${esc(siteName(state))}</h1>
+${aboutLine(state) ? `<p class="note">${esc(aboutLine(state))}</p>` : ""}
+${md(state.repo.aboutMd.replace(/^#\s+.*\n/, ""))}
+<h2>Who looks after it</h2>
+${md(stewards)}
+<p>Want to help, or see something wrong? <a href="/contact">Write to the stewards</a>.</p>`);
+  }
   const body = `
 <p class="stamp">About</p>
 <h1>${esc(siteName(state))}</h1>
@@ -157,7 +174,7 @@ export function sourcesPage(state: AppState, signs: VitalSign[], opts: SuggestOp
   const form = canSend ? `<form method="post" action="/suggest" enctype="multipart/form-data" class="card">
   <label for="url">Link</label><input type="text" id="url" name="url" inputmode="url" placeholder="https://" maxlength="500">
   ${opts.mode === "email" ? `<label for="file">Or a file <small>(PDF, doc, spreadsheet, or text, up to 4 MB; only the stewards see it)</small></label><input type="file" id="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.md,.txt,.rtf,.odt,.ods,.ics">` : ""}
-  <label for="what">What is it, and what could Knowy learn from it?</label><textarea class="full" id="what" name="what" rows="3" required maxlength="2000" placeholder="The parents' group's list of daycares, kept up to date by…"></textarea>
+  <label for="what">What is it, and what could Knowy learn from it?</label><textarea class="full" id="what" name="what" rows="3" required maxlength="2000" placeholder="${state.repo.profile ? "A toolkit, a field guide, a collection of stories, kept by…" : "The parents' group's list of daycares, kept up to date by…"}"></textarea>
   <label for="kept_by">Who keeps it? <small>(optional)</small></label><input type="text" id="kept_by" name="kept_by" maxlength="200">
   <label for="ok_to_share">Is it OK for it to be public?</label>
   <select id="ok_to_share" name="ok_to_share" class="full"><option>Yes, it's already public</option><option>Yes, the people who made it said so</option><option selected>Not sure, please check</option></select>
@@ -175,14 +192,14 @@ export function sourcesPage(state: AppState, signs: VitalSign[], opts: SuggestOp
 <p>A doc, a spreadsheet, a site, a calendar, a group's list. A steward looks at each one and decides how Knowy should use it. Nothing is added until then. You can also just tell Knowy in the chat.</p>
 ${opts.result?.ok ? `<p class="ok"><b>${esc(opts.result.ok)}</b></p>` : ""}${opts.result?.error ? `<p class="err">${esc(opts.result.error)}</p>` : ""}
 ${form}
-${opts.pending.length || decided.length ? `<h2>Suggested by neighbors</h2><ul>${opts.pending.map((p) => `<li>${esc(p.title.replace(/^Source:\s*/, ""))} <small>sent ${esc(p.created_at.slice(0, 10))} · on its way to a steward</small></li>`).join("")}${decided.map((d) => `<li>${esc(String(d.data.title ?? d.file))} <small>${esc(String(d.data.suggested ?? ""))} · ${esc(STATUS_WORDS[String(d.data.status ?? "new")] ?? String(d.data.status))}${d.data.decision ? `: ${esc(String(d.data.decision))}` : ""}</small></li>`).join("")}</ul>` : ""}
+${opts.pending.length || decided.length ? `<h2>Suggested by ${esc(people(state))}</h2><ul>${opts.pending.map((p) => `<li>${esc(p.title.replace(/^Source:\s*/, ""))} <small>sent ${esc(p.created_at.slice(0, 10))} · on its way to a steward</small></li>`).join("")}${decided.map((d) => `<li>${esc(String(d.data.title ?? d.file))} <small>${esc(String(d.data.suggested ?? ""))} · ${esc(STATUS_WORDS[String(d.data.status ?? "new")] ?? String(d.data.status))}${d.data.decision ? `: ${esc(String(d.data.decision))}` : ""}</small></li>`).join("")}</ul>` : ""}
 <h2>Everything it reads now</h2>
 ${groups.live.map((g) => `<div class="srcgroup"><h3>${esc(g.title)}</h3><ul class="srclist">${g.items.map(srcItem).join("")}</ul></div>`).join("")}
 ${groups.planned.length ? `<div class="srcgroup quietgroup"><h3>Coming next</h3><ul class="srclist compact">${groups.planned.map((x) => `<li><div class="srchead">${x.url ? `<a href="${esc(x.url)}">${esc(x.name)}</a>` : esc(x.name)}</div>${x.about ? `<p>${esc(x.about)}</p>` : ""}${x.note ? `<p class="terms notyet">${esc(x.note)}</p>` : ""}</li>`).join("")}</ul></div>` : ""}
 ${groups.excluded.length ? `<div class="srcgroup quietgroup"><h3>Left out on purpose</h3><ul class="srclist compact">${groups.excluded.map((x) => `<li><div class="srchead">${x.url ? `<a href="${esc(x.url)}">${esc(x.name)}</a>` : esc(x.name)}</div>${x.license ? `<p>${esc(x.license)}</p>` : ""}</li>`).join("")}</ul></div>` : ""}
-<h2>Who it speaks for, and who speaks for them</h2>
-<ul class="srclist">${state.repo.constituents.map((c) => `<li><div class="srchead">${esc(c.name)}</div><p>Advocates: ${c.advocates.map((a) => { const m = a.match(/^(.*?),\s*(https?:\/\/\S+)$/); return m ? `<a href="${esc(m[2])}">${esc(m[1])}</a>` : esc(a); }).join(" · ") || "none listed yet"}</p></li>`).join("")}</ul>
-<p class="note">How Knowy treats every source: it follows each site's rules for automated visitors, checks in on a schedule rather than every time someone asks, keeps a copy of what it saw so stewards can check its work, and lets neighbors' corrections win over what a source says.</p>`;
+${state.repo.profile && !state.repo.constituents.length ? "" : `<h2>Who it speaks for, and who speaks for them</h2>
+<ul class="srclist">${state.repo.constituents.map((c) => `<li><div class="srchead">${esc(c.name)}</div><p>Advocates: ${c.advocates.map((a) => { const m = a.match(/^(.*?),\s*(https?:\/\/\S+)$/); return m ? `<a href="${esc(m[2])}">${esc(m[1])}</a>` : esc(a); }).join(" · ") || "none listed yet"}</p></li>`).join("")}</ul>`}
+<p class="note">How Knowy treats every source: it follows each site's rules for automated visitors, checks in on a schedule rather than every time someone asks, keeps a copy of what it saw so stewards can check its work, and lets ${esc(people(state))}' corrections win over what a source says.</p>`;
   return shell(state, "/sources", "Sources", body);
 }
 
@@ -219,7 +236,7 @@ export function contactPage(state: AppState, mode: "email" | "public" | "none", 
   const body = `
 <p class="stamp">Contact</p>
 <h1>Write to the stewards</h1>
-<p class="sub">A note for the neighbors who look after Knowy: an idea, a problem, a wish, or to help out. No account needed. ${where}</p>
+<p class="sub">A note for the ${state.repo.profile ? "people" : "neighbors"} who look after Knowy: an idea, a problem, a wish, or to help out. No account needed. ${where}</p>
 ${result?.ok ? `<p class="ok">Sent. ${esc(result.ok)}</p>` : ""}${result?.error ? `<p class="err">${esc(result.error)}</p>` : ""}
 ${mode === "none" ? `<p>${stewardEmails.length ? `Email ${stewardEmails.map((e) => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join(", ")}.` : "The stewards haven't set up a way to write in yet."}</p>` : `<form method="post" action="/contact">
   <label for="subject">Subject</label><input type="text" id="subject" name="subject" required maxlength="140">

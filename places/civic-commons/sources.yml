@@ -1,0 +1,31 @@
+# Every source Commons Knowy reads. If it isn't here, it doesn't know it.
+
+sources:
+  - id: commons
+    name: the Civic Commons
+    about: The shared library. Recipes, stories, tools, prompts, references, frameworks and methodology, each with its credit and license.
+    url: https://relationalbuilder.org/gallery
+    type: api
+    adapter: commons
+    refresh: 1h
+    group: The library
+    license: Each item carries its own license, most often the Reciprocal Commons License (RCL-1.0). Credit travels with every item.
+    status: live
+    config:
+      project_url: https://odowkowcinyoxejyzhwl.supabase.co
+      key_env: COMMONS_ANON_KEY
+      item_url: https://relationalbuilder.org/gallery?item=commons:{slug}
+      # Collections whose stored name is a label, not someone to credit.
+      collections:
+        rtp-canonical: the Relational Tech Project
+        open-contributions: an open contribution
+
+  - id: repo
+    name: the stewards' notes
+    about: Who to point to, corrections that stewards reviewed, and how this agent behaves.
+    url: https://github.com/The-Relational-Technology-Project/neighborhood-agent/tree/main/places/civic-commons
+    type: repo-file
+    adapter: repo
+    refresh: 5m
+    group: The stewards' notes
+    status: live

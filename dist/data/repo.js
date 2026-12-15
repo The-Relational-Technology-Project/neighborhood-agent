@@ -210,6 +210,22 @@ function parseWelcome(text, errors) {
         return {};
     }
 }
+/** agent.yml: one mapping. Absent means a neighborhood. A bad file is reported, never half-used. */
+function parseProfile(text, errors) {
+    if (!text.trim())
+        return undefined;
+    try {
+        const doc = YAML.parse(text);
+        if (!doc || typeof doc !== "object" || Array.isArray(doc))
+            return {};
+        const list = (v) => (Array.isArray(v) ? v.map(String) : undefined);
+        return { ...doc, nav: list(doc.nav), topics: list(doc.topics), drafts: list(doc.drafts), home: doc.home ? { ...doc.home, suggestions: list(doc.home.suggestions) } : undefined, contribute: doc.contribute ? { ...doc.contribute, types: list(doc.contribute.types) } : undefined };
+    }
+    catch (err) {
+        errors.push(`agent.yml: ${err.message.split("\n")[0]}`);
+        return undefined;
+    }
+}
 export async function loadRepo(root) {
     const loadErrors = [];
     const placeMd = await readText(path.join(root, "place.md"));
@@ -294,6 +310,9 @@ export async function loadRepo(root) {
         root,
         sha: await repoSha(root),
         placeMd,
+        profile: parseProfile(await readText(path.join(root, "agent.yml")), loadErrors),
+        behaviorMd: await readText(path.join(root, "behavior.md")),
+        aboutMd: await readText(path.join(root, "about.md")),
         stewardsMd: await readText(path.join(root, "STEWARDS.md")),
         welcomeMd: await readText(path.join(root, "welcome.md")),
         welcome: parseWelcome(await readText(path.join(root, "welcome.yml")), loadErrors),

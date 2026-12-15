@@ -43,8 +43,16 @@ export function heuristicClassify(question, answer) {
     const a = answer.toLowerCase();
     return { topic: pick(), referral: /\b(talk to|reach|contact|ask |email|the folks at|start with)\b/.test(a) || /https?:\/\//.test(a), dont_know: /i don.t know|i do not know|i don’t know|i don.t have (that|this|it)|i don’t have (that|this|it)/.test(a) };
 }
-export async function classify(client, model, question, answer) {
+/** For a place with its own topics (agent.yml): the first topic one of whose words the question uses, else "other". */
+function ownTopic(question, topics) {
+    const q = question.toLowerCase();
+    return topics.find((t) => t !== "other" && t.split("-").some((w) => w.length > 3 && q.includes(w.replace(/s$/, "")))) ?? "other";
+}
+export async function classify(client, model, question, answer, topics) {
+    const allowed = topics?.length ? [...new Set([...topics, "other"])] : TOPICS;
     const fallback = heuristicClassify(question, answer);
+    if (topics?.length)
+        fallback.topic = ownTopic(question, topics);
     if (!client)
         return fallback;
     try {
@@ -52,8 +60,8 @@ export async function classify(client, model, question, answer) {
             model,
             max_tokens: 120,
             output_config: { effort: "low" },
-            system: `Classify one exchange between a neighbor and a neighborhood agent for an aggregated log. Reply with JSON only: {"topic": one of ${JSON.stringify(TOPICS)}, "referral": true if the answer pointed the neighbor to a specific person, org, or group to talk to, "dont_know": true if the answer said it did not know}. No other text.`,
-            messages: [{ role: "user", content: `Neighbor: ${question.slice(0, 600)}\n\nAgent: ${answer.slice(0, 900)}` }],
+            system: `Classify one exchange between a person and a public agent for an aggregated log. Reply with JSON only: {"topic": one of ${JSON.stringify(allowed)}, "referral": true if the answer pointed the person to a specific person, org, or group to talk to, "dont_know": true if the answer said it did not know}. No other text.`,
+            messages: [{ role: "user", content: `Person: ${question.slice(0, 600)}\n\nAgent: ${answer.slice(0, 900)}` }],
         });
         const text = res.content.filter((b) => b.type === "text").map((b) => b.text).join("");
         const m = text.match(/\{[\s\S]*\}/);
@@ -61,7 +69,7 @@ export async function classify(client, model, question, answer) {
             return fallback;
         const parsed = JSON.parse(m[0]);
         return {
-            topic: TOPICS.includes(String(parsed.topic)) ? String(parsed.topic) : fallback.topic,
+            topic: allowed.includes(String(parsed.topic)) ? String(parsed.topic) : fallback.topic,
             referral: Boolean(parsed.referral),
             dont_know: Boolean(parsed.dont_know),
         };

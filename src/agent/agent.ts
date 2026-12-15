@@ -5,7 +5,7 @@
 import { Anthropic } from "@anthropic-ai/sdk/client";
 import type { Config } from "../config.js";
 import { buildSystem } from "./prompt.js";
-import { runTool, toolDefinitions, type AskCard, type ToolContext } from "./tools.js";
+import { runTool, toolsFor, type AskCard, type ToolContext } from "./tools.js";
 import type { Draft } from "./drafts.js";
 import type { Budget } from "./budget.js";
 
@@ -56,7 +56,7 @@ export class Agent {
         max_tokens: this.cfg.maxTokens,
         system,
         messages,
-        tools: toolDefinitions,
+        tools: toolsFor(tools.repo, tools.index),
         output_config: { effort: "low" },
       });
       stream.on("text", (delta) => { fullText += delta; ev.onText?.(delta); });

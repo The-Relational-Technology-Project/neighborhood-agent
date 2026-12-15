@@ -293,8 +293,8 @@ export function createApp(state) {
                 });
                 await send("done", { tools: result.tools_used });
                 const question = messages[messages.length - 1].content;
-                classify(state.classifier, state.cfg.classifyModel, question, result.text)
-                    .then((cls) => state.log.add(cls.topic, cls.referral, cls.dont_know))
+                classify(state.classifier, state.cfg.classifyModel, question, result.text, state.repo.profile?.topics)
+                    .then((cls) => state.log.add(cls.topic, cls.referral, cls.dont_know, undefined, state.repo.profile?.topics))
                     .catch(() => undefined);
             }
             catch (err) {
@@ -372,6 +372,8 @@ export function createApp(state) {
      * Uploaded files and contact details travel by email only, never into the public repo.
      */
     async function sendToStewards(draft, attachment, reach) {
+        if (draft.kind === "contribution")
+            return sendContribution(draft);
         let prUrl;
         let prError;
         if (state.github.configured) {
@@ -386,7 +388,7 @@ export function createApp(state) {
         let emailed = false;
         if (emailConfigured(state.cfg, state.repo)) {
             const addUrl = `${state.github.repoUrl}/new/${state.cfg.dataRepoBranch}?filename=${encodeURIComponent(draft.path)}&value=${encodeURIComponent(draft.content)}`;
-            const noun = { event: "New event", correction: "Correction", proposal: "Proposal", source: "Suggested source", knowledge: "Something to share", knower: "An offer to be asked" }[draft.kind];
+            const noun = { event: "New event", correction: "Correction", proposal: "Proposal", source: "Suggested source", knowledge: "Something to share", knower: "An offer to be asked", contribution: "Contribution" }[draft.kind];
             const lines = [
                 `A neighbor sent this through Knowy.`, "", ...draft.summary.map(([k, v]) => `${k}: ${v}`), "", `In their words: ${draft.ask}`,
                 ...(reach ? ["", `How to reach them (not stored anywhere public): ${reach}`] : []),
@@ -404,6 +406,25 @@ export function createApp(state) {
             }
         }
         return Boolean(prUrl || emailed);
+    }
+    /**
+     * A contribution to a shared library goes to that library's own review queue (agent.yml
+     * `contribute.url`), as the JSON the draft carries. The queue's stewards are told by the queue.
+     */
+    async function sendContribution(draft) {
+        const url = state.repo.profile?.contribute?.url;
+        if (!url || !/^https:\/\//.test(url))
+            return false;
+        try {
+            const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: draft.content, signal: AbortSignal.timeout(20_000) });
+            if (!res.ok)
+                console.error("[send] contribution", res.status, (await res.text()).slice(0, 300));
+            return res.ok;
+        }
+        catch (err) {
+            console.error("[send] contribution", err);
+            return false;
+        }
     }
     registerCommons(app, state, { clientIp, siteBase, sendToStewards: (d) => sendToStewards(d), canSend: () => contactMode() !== "none" });
     /** GitHub webhook: rebuild when the data repo's branch moves. */

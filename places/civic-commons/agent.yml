@@ -1,0 +1,55 @@
+# How Knowy behaves for this place. A place with no agent.yml is treated as a neighborhood.
+# The behavior itself is in behavior.md. A few fixed rules in the code come after it and are not
+# set here: answer only from sources, cite, never send without a tap, nothing about private people.
+
+words:
+  person: builder
+  people: builders
+  notes: the commons
+
+home:
+  greeting: Ask me what people have tried. I'll find it in the Civic Commons and tell you who it came from.
+  placeholder: Ask the commons
+  promise: A shared library · every item credited · keeps nothing you type
+  suggestions:
+    - How do I start a block party?
+    - What have people built for sharing tools?
+    - How do neighborhood microgrants work?
+    - A story about neighbors starting a newsletter
+    - I built something and want to share it
+    - What is relational tech?
+
+# Pages in the menu. Proposals, corrections, the welcome page and the neighbors' commons page are
+# for neighborhoods and are left out.
+nav: ["/", "/about", "/sources", "/contact"]
+
+blurb: Commons Knowy works for the Civic Commons, not any one person. It answers from the library, credits who gave each item, and says "I don't know" when it doesn't. If you offer something, it checks with you first, then sends it to the stewards. Nothing you type is kept.
+
+license_line: Each item keeps its own license
+
+search_about: The library holds recipes (how-tos with steps), stories (what someone did and what happened), tools (things people built), prompts (starting points for building), references (outside toolkits and research), frameworks and methodology (the ideas behind the practice). Each record starts with its Credit, License, and a Card link.
+
+# What a person can send in through the chat, besides a contribution.
+drafts: [correction, source]
+
+# Where a contribution goes when the person taps yes: the commons review queue.
+contribute:
+  url: https://odowkowcinyoxejyzhwl.supabase.co/functions/v1/submit-contribution
+  types: [tool, story, recipe, prompt, community_note]
+  reviewed_by: a commons steward
+
+# Topics for the weekly question log. Counts only, no messages.
+topics:
+  - starting-out
+  - gatherings
+  - sharing-and-lending
+  - mutual-aid
+  - local-news
+  - microgrants
+  - deliberation
+  - tools-and-apps
+  - stories
+  - contributing
+  - license
+  - the-agent
+  - correction

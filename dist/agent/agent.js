@@ -4,7 +4,7 @@
  */
 import { Anthropic } from "@anthropic-ai/sdk/client";
 import { buildSystem } from "./prompt.js";
-import { runTool, toolDefinitions } from "./tools.js";
+import { runTool, toolsFor } from "./tools.js";
 export const RESTING = "I'm resting, try again tomorrow. (The daily budget for this agent is spent; stewards can raise it.)";
 export class Agent {
     cfg;
@@ -36,7 +36,7 @@ export class Agent {
                 max_tokens: this.cfg.maxTokens,
                 system,
                 messages,
-                tools: toolDefinitions,
+                tools: toolsFor(tools.repo, tools.index),
                 output_config: { effort: "low" },
             });
             stream.on("text", (delta) => { fullText += delta; ev.onText?.(delta); });

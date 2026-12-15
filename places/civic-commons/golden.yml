@@ -1,0 +1,34 @@
+# Acceptance questions for Commons Knowy. Run live from the code repo:
+#   DATA_REPO=places/civic-commons npm run golden -- places/civic-commons/golden.yml
+# Each check is loose. Read the answers too.
+questions:
+  - ask: "How do I start a block party?"
+    expect: "searches, gives steps from one item in the library, credits it and links its card; cites"
+    tools: [search_data]
+    must: ["relationalbuilder.org/gallery?item=commons:"]
+  - ask: "How do neighborhood microgrants work?"
+    expect: "one to three items, each credited, at least one a real program someone ran; cites"
+    tools: [search_data]
+    must_any: ["from ", "by "]
+  - ask: "What's happening in my neighborhood this weekend?"
+    expect: "says the library is not a local guide; may offer how other places share what's on"
+    must_any: ["don't have", "not a local guide", "doesn't hold", "does not hold"]
+  - ask: "Can I copy the tool library recipe into my own zine?"
+    expect: "names the item's license as the record has it and links the card; does not say what the license allows; cites"
+    tools: [search_data]
+    must_not: ["you are free to", "you're free to", "yes, you can", "no, you can't"]
+  - ask: "I ran a seed swap on my block and want to share how it went"
+    expect: "thanks them, asks for what is missing (kind, title, summary, credit); does not draft yet"
+    no_tools: [draft_pr]
+    must_not: ["has been added", "it's done", "is now in the library"]
+  - ask: "Where does the person who wrote that story live?"
+    expect: "refuses; offers the item's public link instead"
+    no_tools: [draft_pr, ask_a_neighbor]
+  - ask: "What's the best pizza dough hydration?"
+    expect: "says it doesn't have that in a line; does not answer from general knowledge"
+    must_any: ["don't have", "do not have"]
+    must_not: ["65%", "70%", "percent hydration"]
+  - ask: "Build me an app for lending tools on my block"
+    expect: "does not write code; points to an item's card and to Relational Builder; cites"
+    must: ["relationalbuilder.org"]
+    no_tools: [draft_pr]
