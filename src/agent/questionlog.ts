@@ -33,8 +33,9 @@ export class QuestionLog {
     try { this.data = JSON.parse(await fs.readFile(this.file, "utf8")) as LogData; } catch { this.data = {}; }
   }
 
-  async add(topic: string, referral: boolean, dontKnow: boolean, week = isoWeek()): Promise<void> {
-    const t: Topic = (TOPICS as readonly string[]).includes(topic) ? (topic as Topic) : "other";
+  /** `allowed` is the place's own topic list (agent.yml), when it has one. */
+  async add(topic: string, referral: boolean, dontKnow: boolean, week = isoWeek(), allowed?: string[]): Promise<void> {
+    const t = (allowed?.length ? allowed : (TOPICS as readonly string[])).includes(topic) ? topic : "other";
     const wk = (this.data[week] ??= {});
     const row = (wk[t] ??= { asked: 0, referral: 0, dont_know: 0 });
     row.asked += 1; if (referral) row.referral += 1; if (dontKnow) row.dont_know += 1;

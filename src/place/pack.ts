@@ -22,7 +22,7 @@ import { makeDraft, type Draft } from "../agent/drafts.js";
 export const PACK_VERSION = "0.1.0";
 
 /** Kinds the pack serves. Corrections are folded into the records they correct; archive notes stay in the repo. */
-const PACK_KINDS: RecordKind[] = ["event", "place", "group", "resource", "person", "recommendation", "development", "proposal", "constituent", "note", "block-note"];
+const PACK_KINDS: RecordKind[] = ["event", "place", "group", "resource", "person", "recommendation", "development", "proposal", "constituent", "note", "block-note", "recipe", "story", "tool", "reference", "framework", "prompt", "methodology"];
 
 /** Whether this place reads a city 311 feed (a live source with `live_query: 311`). */
 const has311 = (state: AppState) => state.repo.sources.some((x) => x.status === "live" && String((x as unknown as Record<string, unknown>).live_query ?? "") === "311");

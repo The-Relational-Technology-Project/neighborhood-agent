@@ -1,0 +1,17 @@
+resources:
+  - name: The Commons gallery in Relational Builder
+    what: Every item in the library as a card you can open, share, and start building from.
+    url: https://relationalbuilder.org/gallery
+    answers: [where can I browse the commons, how do I build from an item, where are the cards]
+  - name: Relational Builder
+    what: A free, open source builder. Describe what you want for your place and it builds from the commons.
+    url: https://relationalbuilder.org
+    answers: [can you build this for me, how do I make an app for my block]
+  - name: Community build days
+    what: How to plan and run a day where neighbors build tools together.
+    url: https://relationalbuilder.org/buildtogether
+    answers: [how do I run a build day]
+  - name: Relational Tech Project
+    what: The project that keeps the commons.
+    url: https://relationaltechproject.org
+    answers: [who runs this, what is the relational tech project]

@@ -29,8 +29,9 @@ export class QuestionLog {
             this.data = {};
         }
     }
-    async add(topic, referral, dontKnow, week = isoWeek()) {
-        const t = TOPICS.includes(topic) ? topic : "other";
+    /** `allowed` is the place's own topic list (agent.yml), when it has one. */
+    async add(topic, referral, dontKnow, week = isoWeek(), allowed) {
+        const t = (allowed?.length ? allowed : TOPICS).includes(topic) ? topic : "other";
         const wk = (this.data[week] ??= {});
         const row = (wk[t] ??= { asked: 0, referral: 0, dont_know: 0 });
         row.asked += 1;

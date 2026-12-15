@@ -9,8 +9,8 @@ import { localDate } from "../data/index.js";
 import { slug } from "../adapters/types.js";
 import { classifySuggestion } from "./suggest.js";
 
-export type DraftKind = "event" | "correction" | "proposal" | "source" | "knowledge" | "knower";
-export const DRAFT_KINDS: DraftKind[] = ["event", "correction", "proposal", "source", "knowledge", "knower"];
+export type DraftKind = "event" | "correction" | "proposal" | "source" | "knowledge" | "knower" | "contribution";
+export const DRAFT_KINDS: DraftKind[] = ["event", "correction", "proposal", "source", "knowledge", "knower", "contribution"];
 
 export interface DraftInput {
   kind: DraftKind;
@@ -149,6 +149,29 @@ export function makeDraft(input: DraftInput, today = localDate()): Draft {
       title = `Neighbor to ask: ${as.slice(0, 80)}`;
       summary = [["Described as", as], ["Knows about", clean(f.knows)]];
       why = "A neighbor offered to be asked about what they know, and confirmed it from their own email. Their name and address are held privately and are not in this file; `ref` is an opaque handle. Check that the description and the topics say nothing private, then merge so Knowy can pass questions to them. To pause them later, set `status: paused`.";
+      break;
+    }
+    case "contribution": {
+      // Something offered to a shared library. It goes to the library's own review queue, not to
+      // this place's notes: `content` is the JSON that queue takes, and nothing else is sent.
+      const name = clean(f.title).slice(0, 150) || "Untitled";
+      const credit = clean(f.credit) || clean(f.shared_by);
+      const tags = clean(f.tags).split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8);
+      path = `contributions/${today}-${slug(name) || "contribution"}.json`;
+      content = JSON.stringify({
+        contribution_type: clean(f.type),
+        title: name,
+        ...(clean(f.summary) ? { summary: clean(f.summary).slice(0, 1000) } : {}),
+        ...(clean(f.body) ? { body: clean(f.body).slice(0, 20000) } : {}),
+        builder_name: credit.slice(0, 120),
+        ...(clean(f.place) ? { neighborhood: clean(f.place).slice(0, 160) } : {}),
+        ...(/^https?:\/\//i.test(clean(f.source_url)) ? { source_url: clean(f.source_url).slice(0, 500) } : {}),
+        ...(clean(f.related) ? { related_item_slug: clean(f.related).slice(0, 120) } : {}),
+        ...(tags.length ? { tags } : {}),
+      }, null, 1);
+      title = `Contribution: ${name}`;
+      summary = [["Offering", name], ["Kind", clean(f.type).replace(/_/g, " ")], ["In short", clean(f.summary)], ["More", clean(f.body).slice(0, 600)], ["Credited to", credit], ["From", clean(f.place)], ["Link", clean(f.source_url)], ["Builds on", clean(f.related)]];
+      why = "Someone offered this to the library through the agent. It waits in the library's review queue.";
       break;
     }
     case "proposal": {

@@ -7,8 +7,9 @@ import { csvAdapter } from "./csv.js";
 import { rssAdapter } from "./rss.js";
 import { repoAdapter } from "./repo.js";
 import { supabaseRestAdapter } from "./supabase-rest.js";
+import { commonsAdapter } from "./commons.js";
 import type { Adapter } from "./types.js";
 
 export const adapters: Record<string, Adapter> = Object.fromEntries(
-  [repoAdapter, supabaseRestAdapter, icsAdapter, llmTxtAdapter, neighborhoodApiAdapter, recsAdapter, socrataAdapter, csvAdapter, rssAdapter].map((a) => [a.id, a]),
+  [repoAdapter, supabaseRestAdapter, icsAdapter, llmTxtAdapter, neighborhoodApiAdapter, recsAdapter, socrataAdapter, csvAdapter, rssAdapter, commonsAdapter].map((a) => [a.id, a]),
 );

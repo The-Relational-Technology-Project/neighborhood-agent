@@ -1,14 +1,15 @@
 import { buildSystem } from "./prompt.js";
-import { runTool, toolDefinitions } from "./tools.js";
+import { runTool, toolDefinitions, toolsFor } from "./tools.js";
 import { RESTING } from "./agent.js";
 /** The agent's tools in the shape OpenAI-compatible endpoints take. */
-export const openTools = toolDefinitions.map((t) => ({
+const asOpen = (list) => list.map((t) => ({
     type: "function",
     function: { name: t.name, description: t.description ?? "", parameters: t.input_schema },
 }));
+export const openTools = asOpen(toolDefinitions);
 /** The tools that only read. When a model is made to look before it speaks, these are all it is offered:
  *  being pushed to act must never mean drafting a change or writing to a neighbor. */
-const READ_ONLY = new Set(["search_data", "get_vital_signs", "lookup_person_or_place", "about_block", "welcome_neighbor", "city_311"]);
+const READ_ONLY = new Set(["search_data", "read_record", "get_vital_signs", "lookup_person_or_place", "about_block", "welcome_neighbor", "city_311"]);
 export const lookTools = openTools.filter((t) => READ_ONLY.has(t.function.name));
 /** Reasoning some open models leave in the visible answer. */
 export function stripThinking(text) {
@@ -38,7 +39,9 @@ export class OpenAgent {
         const toolsUsed = [];
         const draftsMade = [];
         const ctx = { ...tools, onDraft: (d) => { draftsMade.push(d); ev.onDraft?.(d); tools.onDraft?.(d); }, onAsk: (a) => { ev.onAsk?.(a); tools.onAsk?.(a); } };
-        const known = new Set(toolDefinitions.map((t) => t.name));
+        const offered = asOpen(toolsFor(tools.repo, tools.index));
+        const look = offered.filter((t) => READ_ONLY.has(t.function.name));
+        const known = new Set(offered.map((t) => t.function.name));
         let fullText = "";
         let stop = null;
         const usage = { input_tokens: 0, output_tokens: 0 };
@@ -46,7 +49,7 @@ export class OpenAgent {
             const res = await fetch(`${this.cfg.modelBaseUrl.replace(/\/$/, "")}/chat/completions`, {
                 method: "POST",
                 headers: { "content-type": "application/json", ...(this.cfg.modelApiKey ? { authorization: `Bearer ${this.cfg.modelApiKey}` } : {}) },
-                body: JSON.stringify({ model: this.cfg.model, max_tokens: this.cfg.maxTokens, messages, ...(round === 0 && this.cfg.lookFirst ? { tools: lookTools, tool_choice: "required" } : { tools: openTools, tool_choice: "auto" }), temperature: 0.2 }),
+                body: JSON.stringify({ model: this.cfg.model, max_tokens: this.cfg.maxTokens, messages, ...(round === 0 && this.cfg.lookFirst ? { tools: look, tool_choice: "required" } : { tools: offered, tool_choice: "auto" }), temperature: 0.2 }),
                 signal: AbortSignal.timeout(120_000),
             });
             if (!res.ok)

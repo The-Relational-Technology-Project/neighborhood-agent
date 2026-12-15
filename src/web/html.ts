@@ -6,13 +6,31 @@
 export const esc = (s: unknown): string =>
   String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export interface Shell { title: string; siteName: string; tagline?: string; placeName?: string; siteUrl?: string; brand?: Set<string>; repoUrl: string; path: string; body: string; head?: string; bare?: Bare }
+export interface Shell { title: string; siteName: string; tagline?: string; placeName?: string; siteUrl?: string; brand?: Set<string>; repoUrl: string; path: string; body: string; head?: string; bare?: Bare; /** From agent.yml, for a place that is not a neighborhood: menu paths, the paragraph under the menu, the promise line, the license line. */ nav?: string[]; blurb?: string; promise?: string; licenseLine?: string; /** The place's own look (agent.yml `theme`, brand/theme.css). */ theme?: PageTheme }
+/** A place's look, already checked: CSS variables, the fonts stylesheet, and its own CSS. */
+export interface PageTheme { vars?: Record<string, string>; fontsHref?: string; css?: string }
+
+const THEME_COLORS = ["paper", "card", "ink", "quiet", "rule", "amber", "amber-soft", "amber-ink", "sun", "sky", "sky-soft", "sky-ink", "sand", "brown", "grass"];
+/** Check a theme from agent.yml: hex colors for known variables, plain family names, a Google Fonts address. */
+export function pageTheme(theme: { colors?: Record<string, string>; fonts?: { display?: string; body?: string; href?: string } } | undefined, css?: string): PageTheme | undefined {
+  const vars: Record<string, string> = {};
+  for (const k of THEME_COLORS) { const v = String(theme?.colors?.[k] ?? ""); if (/^#[0-9a-f]{3,8}$/i.test(v)) vars[k] = v; }
+  const family = (v: unknown) => (/^[A-Za-z0-9 ]{2,40}$/.test(String(v ?? "").trim()) ? String(v).trim() : undefined);
+  const display = family(theme?.fonts?.display), body = family(theme?.fonts?.body);
+  if (body) vars.body = `"${body}",system-ui,-apple-system,sans-serif`;
+  if (display) vars.display = `"${display}",${body ? `"${body}",` : ""}system-ui,sans-serif`;
+  const href = String(theme?.fonts?.href ?? "");
+  const fontsHref = /^https:\/\/fonts\.googleapis\.com\/css2\?[\w=&:;,@.+%-]+$/.test(href) ? href : undefined;
+  const own = (css ?? "").replace(/<\/?style/gi, "").replace(/@import[^;]*;/gi, "").trim();
+  if (!Object.keys(vars).length && !fontsHref && !own) return undefined;
+  return { vars: Object.keys(vars).length ? vars : undefined, fontsHref, css: own || undefined };
+}
 /** A page on a place's own second site (the welcome site): its own name and footer, no menu, nothing of the agent's chrome. */
 export interface Bare { name: string; byline?: string; bylineUrl?: string; description: string; footer: string; /** Hide the name in the bar (the page's own headline carries it). */ quietName?: boolean; logo?: string; /** CSS custom properties that restyle the page, already validated. */ vars?: Record<string, string>; fontsHref?: string; decor?: string; /** Brand files for the tab icon, the home-screen icon and the link preview (1200x630), as paths. */ icon?: string; touchIcon?: string; image?: string }
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap";
 const PROMISE = 'Public local sources · keeps nothing you type · <a href="/about">How it works</a>';
-export const promiseLine = (cls = "promise") => `<p class="${cls}">${PROMISE}</p>`;
+export const promiseLine = (cls = "promise", text?: string) => `<p class="${cls}">${text ? `${esc(text)} · <a href="/about">How it works</a>` : PROMISE}</p>`;
 
 const NAV: Array<[string, string]> = [["/", "Ask"], ["/welcome", "New here?"], ["/about", "About"], ["/commons", "Commons"], ["/sources", "Sources"], ["/proposals", "Proposals"], ["/correct", "Correct"], ["/contact", "Contact"]];
 
@@ -27,7 +45,7 @@ export function layout(s: Shell): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="${esc(s.bare?.vars?.paper ?? "#fdf8ec")}">
+<meta name="theme-color" content="${esc(s.bare?.vars?.paper ?? s.theme?.vars?.paper ?? "#fdf8ec")}">
 <meta name="format-detection" content="telephone=no">
 <title>${esc(s.title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -282,6 +300,9 @@ body.bare main{max-width:760px;margin:0 auto;padding:12px 20px 40px}
 .barefoot a{color:var(--quiet)}
 </style>
 ${s.bare?.fontsHref ? `<link href="${esc(s.bare.fontsHref)}" rel="stylesheet">` : ""}
+${!s.bare && s.theme?.fontsHref ? `<link href="${esc(s.theme.fontsHref)}" rel="stylesheet">` : ""}
+${!s.bare && s.theme?.vars ? `<style>:root{${Object.entries(s.theme.vars).map(([k, v]) => `--${k}:${v}`).join(";")}}</style>` : ""}
+${!s.bare && s.theme?.css ? `<style>${s.theme.css}</style>` : ""}
 ${s.bare?.vars ? `<style>:root{${Object.entries(s.bare.vars).map(([k, v]) => `--${k}:${v}`).join(";")}}</style>` : ""}
 ${s.head ?? ""}
 </head>
@@ -303,11 +324,11 @@ ${s.bare.quietName && s.bare.byline ? `<p class="bybelow">${s.bare!.byline ? `<a
   <div class="sidetop">${brand}<button class="menux" id="menux" type="button" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <a class="sidelogo" href="/" aria-label="${esc(s.siteName)}, home">${has("logo.webp") ? '<img src="/brand/logo.webp" alt="" width="250" height="236">' : `<span class="name">${esc(s.siteName)}</span>`}</a>
   ${s.tagline ? `<p class="tagline">${esc(s.tagline)}</p>` : ""}
-  <nav>${NAV.map(([href, label]) => `<a href="${href}"${href === s.path ? ' class="on" aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
+  <nav>${NAV.filter(([href]) => !s.nav || s.nav.includes(href)).map(([href, label]) => `<a href="${href}"${href === s.path ? ' class="on" aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
   <div data-vline></div>
-  <p class="about">${esc(s.siteName)} works for ${esc(place)}, not any one person. It answers from public neighborhood data, cites every source, and says "I don't know" when it doesn't. If you ask it to add or fix something, it checks with you first, then sends it to the neighbors who look after it. Nothing you type is kept; the conversation lives only in your browser tab.</p>
-  ${promiseLine()}
-  <p class="fine"><span>Data CC BY 4.0</span><span><a href="https://github.com/The-Relational-Technology-Project/neighborhood-agent">Open source</a></span><span><a href="https://relationaltechproject.org">Relational Tech Project</a></span><span><a href="/stewards">For stewards</a></span></p>
+  <p class="about">${s.blurb ? esc(s.blurb) : `${esc(s.siteName)} works for ${esc(place)}, not any one person. It answers from public neighborhood data, cites every source, and says "I don't know" when it doesn't. If you ask it to add or fix something, it checks with you first, then sends it to the neighbors who look after it. Nothing you type is kept; the conversation lives only in your browser tab.`}</p>
+  ${promiseLine("promise", s.promise)}
+  <p class="fine"><span>${esc(s.licenseLine ?? "Data CC BY 4.0")}</span><span><a href="https://github.com/The-Relational-Technology-Project/neighborhood-agent">Open source</a></span><span><a href="https://relationaltechproject.org">Relational Tech Project</a></span><span><a href="/stewards">For stewards</a></span></p>
 </aside>
 <main>
 ${s.body}

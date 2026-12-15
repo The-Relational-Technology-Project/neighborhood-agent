@@ -1,0 +1,7 @@
+# The only people and groups Commons Knowy may point to beyond those a library item credits.
+people: []
+orgs:
+  - name: Relational Tech Project
+    role: keeps the Civic Commons and reviews what is added
+    reach: humans@relationaltechproject.org
+    topics: [the commons, stewarding, contributing, licenses]

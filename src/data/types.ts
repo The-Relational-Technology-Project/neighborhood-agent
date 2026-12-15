@@ -17,7 +17,50 @@ export type RecordKind =
   /** Something a neighbor shared into the commons, in their own account. */
   | "knowledge"
   /** A note or an old photograph pinned to a spot on the map (blocks/). */
-  | "block-note";
+  | "block-note"
+  /** Items of a shared library (the commons adapter): how-tos, stories, tools, references. */
+  | "recipe"
+  | "story"
+  | "tool"
+  | "reference"
+  | "framework"
+  | "prompt"
+  | "methodology";
+
+/** The kinds a shared library holds. Their text is long, so answers get more of it. */
+export const LIBRARY_KINDS: RecordKind[] = ["recipe", "story", "tool", "reference", "framework", "prompt", "methodology"];
+
+/**
+ * How the agent behaves for a place that is not a neighborhood (agent.yml, optional). A place with
+ * no agent.yml is a neighborhood and nothing here applies.
+ */
+export interface Profile {
+  /** What the agent calls the people it talks with. Default: neighbor, neighbors. */
+  words?: { person?: string; people?: string; notes?: string };
+  home?: { greeting?: string; placeholder?: string; suggestions?: string[]; promise?: string };
+  /** Pages to show in the menu, by path. Default: all of them. */
+  nav?: string[];
+  /** The paragraph under the menu. */
+  blurb?: string;
+  /** The license line in the footer. Default: "Data CC BY 4.0". */
+  license_line?: string;
+  /** What search covers here, for the model: one or two plain sentences. */
+  search_about?: string;
+  /** Topics for the question log, in place of the neighborhood list. */
+  topics?: string[];
+  /** What a person can send in through the chat. Default: correction and source. */
+  drafts?: string[];
+  /**
+   * The place's own look. `colors` sets the page's CSS variables by name (paper, card, ink, quiet,
+   * rule, amber, amber-soft, amber-ink, sun, sky, sky-soft, sky-ink, sand, brown, grass), hex only.
+   * `fonts.display` and `fonts.body` are family names; `fonts.href` is the Google Fonts stylesheet
+   * that loads them. For anything more, the data repo's brand/theme.css is added after the page's
+   * own styles.
+   */
+  theme?: { colors?: Record<string, string>; fonts?: { display?: string; body?: string; href?: string } };
+  /** Where a contribution goes when the person taps yes: a review queue that takes a JSON POST. */
+  contribute?: { url?: string; types?: string[]; reviewed_by?: string };
+}
 
 export interface SourceRef {
   id: string;
@@ -256,6 +299,14 @@ export interface DataRepo {
   root: string;
   sha?: string;
   placeMd: string;
+  /** agent.yml: set when the place is not a neighborhood and brings its own behavior. */
+  profile?: Profile;
+  /** behavior.md: the place's own behavior, used in place of the neighborhood one when agent.yml is present. */
+  behaviorMd: string;
+  /** brand/theme.css: the place's own styles, added after the page's. Empty when it has none. */
+  themeCss: string;
+  /** about.md: the place's own about page, when it has one. */
+  aboutMd: string;
   stewardsMd: string;
   /** The place's own welcome for someone who just moved in (welcome.md). Empty when the place has none. */
   welcomeMd: string;

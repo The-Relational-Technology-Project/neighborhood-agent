@@ -4,7 +4,8 @@
  */
 import type { Anthropic } from "@anthropic-ai/sdk/client";
 import type { SearchIndex } from "../data/index.js";
-import type { Block, DataRepo, NRecord, RecordKind } from "../data/types.js";
+import { LIBRARY_KINDS, type Block, type DataRepo, type NRecord, type RecordKind } from "../data/types.js";
+import { ownBehavior } from "./prompt.js";
 import { aboutBlock, formatAbout } from "../blocks/geo.js";
 import { formatVitals, getVitalSigns } from "../vitals/index.js";
 import { makeDraft, type Draft, type DraftKind } from "./drafts.js";
@@ -146,6 +147,87 @@ export const toolDefinitions: Anthropic.Tool[] = [
   },
 ];
 
+const CONTRIBUTION_TYPES = ["tool", "story", "recipe", "prompt", "community_note"];
+
+/** What a person can send in at a place with its own behavior: corrections and sources unless agent.yml says otherwise, and a contribution when it names a review queue. */
+export function draftKindsFor(repo: DataRepo): string[] {
+  const base = (repo.profile?.drafts ?? ["correction", "source"]).filter((k) => ["event", "correction", "proposal", "source", "knowledge"].includes(k));
+  return repo.profile?.contribute?.url ? [...base, "contribution"] : base;
+}
+
+/**
+ * The tools offered for this place. A neighborhood gets the full set, unchanged. A place with its
+ * own behavior (agent.yml) gets search and read in plain words, only the place tools it has data
+ * for, and only the kinds of draft its stewards allow.
+ */
+export function toolsFor(repo: DataRepo, index?: SearchIndex): Anthropic.Tool[] {
+  if (!ownBehavior(repo)) return toolDefinitions;
+  const byName = new Map(toolDefinitions.map((t) => [t.name, t]));
+  const present = index ? [...new Set(index.all().map((r) => r.kind))].sort() : [];
+  const kinds = present.length ? present : KINDS;
+  const people = repo.profile?.words?.people ?? "people";
+  const out: Anthropic.Tool[] = [
+    {
+      name: "search_data",
+      description: `Search everything this agent knows, by words and by meaning. ${repo.profile?.search_about ?? ""} Kinds here: ${kinds.join(", ")}. Use two or three short queries rather than one long one. Returns records with their id, credit, source name, link, and the start of their text; call read_record for the whole of one.`.replace(/\s+/g, " "),
+      input_schema: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Words to search for. Plain words work best." },
+          kinds: { type: "array", items: { type: "string", enum: kinds }, description: "Limit to these kinds. Omit to search everything." },
+          limit: { type: "integer", description: "Max records, default 8, max 20." },
+        },
+        required: ["query"],
+        additionalProperties: false,
+      },
+      strict: true,
+    },
+    {
+      name: "read_record",
+      description: "The whole text of one record, by the id search_data gave. Use it before walking someone through the steps of a how-to, or when the start of the text is not enough to answer.",
+      input_schema: { type: "object", properties: { id: { type: "string", description: "A record id from search_data." } }, required: ["id"], additionalProperties: false },
+      strict: true,
+    },
+  ];
+  if (repo.constituents.length || repo.sources.some((s) => s.vital_sign)) out.push(byName.get("get_vital_signs")!);
+  if (repo.blocks.length) out.push(byName.get("about_block")!);
+  if (repo.blocks.length || repo.welcomeMd.trim()) out.push(byName.get("welcome_neighbor")!);
+  if (repo.sources.some((s) => s.status === "live" && String((s as unknown as Record<string, unknown>).live_query ?? "") === "311")) out.push(byName.get("city_311")!);
+  const draftKinds = draftKindsFor(repo);
+  if (draftKinds.length) {
+    const types = repo.profile?.contribute?.types ?? CONTRIBUTION_TYPES;
+    const fields: Record<string, string> = {
+      contribution: `contribution (something they made or learned, offered to the library): type (one of ${types.join(", ")}), title, summary (two or three sentences), body (the fuller account, in their words; optional), credit (how they want to be credited: a name, a group, or a handle; required, ask for it), place (their neighborhood or town, optional), source_url (a public link to it, optional), related (the slug of an item it builds on, optional), tags (comma separated, optional).`,
+      correction: "correction: target (the record id you showed, or a short description), field (what is wrong: link|credit|text|name|other), was, now, how_known, by, note.",
+      source: "source (a doc, site, feed, or collection the agent could read): title, url, what (what's in it), kept_by, ok_to_share (is it already public, or did whoever keeps it say yes), updates, suggested_by.",
+      event: "event: title, date (YYYY-MM-DD), start (HH:MM), end, place, host, contact, description.",
+      proposal: "proposal: title, proposer, what, why, already_exists.",
+      knowledge: "knowledge (something learned first-hand): title, what, how_known, shared_by.",
+    };
+    out.push({
+      name: "draft_pr",
+      description: `Prepare something a person wants to send in. The page shows them a summary card with a 'Yes, send it' button; nothing is sent until they tap it, and ${repo.profile?.contribute?.reviewed_by ?? "a steward"} looks it over before anything is added. Call this only after you have collected the fields in conversation.`,
+      input_schema: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: draftKinds },
+          ask: { type: "string", description: "What they asked for, in their own words, quoted from the conversation." },
+          fields: { type: "object", description: `String fields, by kind. ${draftKinds.map((k) => fields[k]).join(" ")}`, additionalProperties: { type: "string" } },
+        },
+        required: ["kind", "ask", "fields"],
+        additionalProperties: false,
+      },
+    });
+  }
+  out.push({
+    name: "ask_a_neighbor",
+    description: `Pass a question on to someone who may know: one of the ${people} who offered to be asked (kind "knower" in search_data), or, with no knower_ids, the stewards. The page shows the asker a card: they can add their name and email so the answer comes to them, or send it without. Nothing is sent until they tap. You never see anyone's name or email.`,
+    input_schema: byName.get("ask_a_neighbor")!.input_schema,
+    strict: true,
+  });
+  return out;
+}
+
 export function formatRecord(r: NRecord): string {
   const when = r.start ? `when: ${r.start}${r.end ? ` to ${r.end}` : ""}` : r.date ? `date: ${r.date}` : "";
   const bits = [
@@ -153,7 +235,7 @@ export function formatRecord(r: NRecord): string {
     `id: ${r.id}`,
     when,
     r.location ? `where: ${r.location}` : "",
-    r.text ? r.text.slice(0, r.kind === "archive-note" || r.kind === "knowledge" ? 2400 : r.kind === "block-note" ? 1400 : 700) : "",
+    r.text ? r.text.slice(0, r.kind === "archive-note" || r.kind === "knowledge" ? 2400 : r.kind === "block-note" ? 1400 : LIBRARY_KINDS.includes(r.kind) ? 1100 : 700) : "",
     `source: ${r.source.name} ${r.url ?? r.source.url}`,
     `fetched: ${r.fetched_at.slice(0, 16).replace("T", " ")}${r.verified_at ? `, verified ${r.verified_at}` : r.verified_at === null ? ", never verified by a person" : ""}`,
     r.corrections?.length ? `CORRECTED by a neighbor on ${r.corrections.map((c) => c.date).join(", ")} (see text)` : "",
@@ -165,8 +247,13 @@ export function formatRecord(r: NRecord): string {
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<string> {
   const args = (input ?? {}) as Record<string, unknown>;
   switch (name) {
+    case "read_record": {
+      const r = ctx.index.get(String(args.id ?? ""));
+      if (!r) return "No record has that id. Search again and use an id from the results.";
+      return formatRecord({ ...r, text: "" }).replace(/\nsource: /, `\n${r.text.slice(0, 9000)}${r.text.length > 9000 ? "\n(The rest is at the link.)" : ""}\nsource: `);
+    }
     case "search_data": {
-      const limit = Math.min(25, Math.max(1, Number(args.limit ?? 10)));
+      const limit = Math.min(25, Math.max(1, Number(args.limit ?? (ownBehavior(ctx.repo) ? 8 : 10))));
       const kinds = Array.isArray(args.kinds) ? (args.kinds as RecordKind[]) : undefined;
       const hits = await ctx.index.find(String(args.query ?? ""), { kinds, upcoming: Boolean(args.upcoming), on: args.on ? String(args.on) : undefined, limit });
       if (!hits.length) return "No records matched. Try other words, or say you don't know and point to a person or resource.";
@@ -202,14 +289,23 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
     }
     case "draft_pr": {
       const kind = String(args.kind) as DraftKind;
-      if (!["event", "correction", "proposal", "source", "knowledge"].includes(kind)) return "Unknown kind.";
+      const own = ownBehavior(ctx.repo);
+      if (!(own ? draftKindsFor(ctx.repo) : ["event", "correction", "proposal", "source", "knowledge"]).includes(kind)) return "Unknown kind.";
       const fields = (args.fields ?? {}) as Record<string, string | undefined>;
+      if (kind === "contribution") {
+        const types = ctx.repo.profile?.contribute?.types ?? CONTRIBUTION_TYPES;
+        if (!types.includes(String(fields.type ?? ""))) return `Pick a type first: one of ${types.join(", ")}.`;
+        if (!String(fields.title ?? "").trim() || !(String(fields.summary ?? "").trim() || String(fields.body ?? "").trim())) return "It needs a title and a summary before it can be sent. Ask for what is missing.";
+        if (!String(fields.credit ?? "").trim()) return "Ask how they want to be credited first: a name, a group, or a handle. The library credits everyone who gives to it.";
+      }
       const draft = makeDraft({ kind, ask: String(args.ask ?? ""), fields });
       ctx.onDraft?.(draft);
+      if (own) return `Ready. The page now shows them a card with this summary and a "Yes, send it" button:\n${draft.summary.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nIn a sentence or two, tell them to tap "Yes, send it" if it looks right, that ${ctx.repo.profile?.contribute?.reviewed_by ?? "a steward"} looks it over before it's added, and that once added it's public and credited the way they chose. Don't repeat the details.`;
       const came = kind === "proposal" ? `This topic has come up ${ctx.log.count("proposal")} time(s) before in the question log.\n` : "";
       return `${came}Ready. The page now shows the neighbor a card with this summary and a "Yes, send it" button:\n${draft.summary.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nIn a sentence or two, tell them to tap "Yes, send it" if it looks right, that a neighborhood steward looks it over before it's added, and that once added it's public. Don't repeat the details, show files, or mention pull requests.`;
     }
     case "ask_a_neighbor": {
+      if (!ctx.relay && ownBehavior(ctx.repo)) return "Passing questions on isn't set up here. Point them to the contact page to write to the stewards.";
       if (!ctx.relay) return "Passing questions to neighbors isn't set up here. Point them to a group or org from the notes, or to the contact page to write to the stewards.";
       const question = String(args.question ?? "").trim().slice(0, 1000);
       if (question.length < 8) return "Ask the neighbor what they'd like to ask first.";

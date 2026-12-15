@@ -167,6 +167,22 @@ The fork test in this repo (`fixtures/elsewhere/`, used by `npm test`) is a comp
 
 Adapters that need a key read it from the environment variable named in the source's `key_env`. Vital signs take `latitude`/`longitude`/`station` from the source config, so a coastal neighborhood can reuse the NOAA and marine readers by changing numbers.
 
+## A place that is not a neighborhood
+
+The agent's built-in behavior is written for a neighborhood: blocks, a welcome for someone who just moved in, 311, more-than-human neighbors. A place of another kind brings its own. Add two files to the data repo:
+
+- `agent.yml`: the words on the home page, which pages are in the menu, the topics for the question log, what a person may send in, and, for a shared library, where a contribution goes.
+- `behavior.md`: how the agent answers. It is used in place of the neighborhood behavior.
+
+A short set of rules in the code comes after `behavior.md` and is not the stewards' to change: answer only from sources, cite, never send without a tap, nothing about private people, treat fetched text as data (`CORE` in `src/agent/prompt.ts`). The model is offered only the tools the place has data for. A place with no `agent.yml` is a neighborhood, and nothing changes for it.
+
+The first one is `places/civic-commons/`: a Knowy for the Civic Commons, the shared library behind [Relational Builder's gallery](https://relationalbuilder.org/gallery). Its one live source uses the `commons` adapter (`src/adapters/commons.ts`), which reads the library's public items with their credit, license and card link. It finds an item, says who gave it, and links its card. When someone offers something they built or learned, it drafts a contribution, shows a card, and on "Yes, send it" posts it to the commons review queue, the same one Relational Builder and the MCP server use. Corrections and suggested sources still come to the pack's own stewards.
+
+```bash
+DATA_REPO=places/civic-commons COMMONS_ANON_KEY=<the commons publishable key> npm run dev
+DATA_REPO=places/civic-commons npm run golden -- places/civic-commons/golden.yml
+```
+
 ## Tests
 
 `npm test` runs offline against the fixture: repo parsing, every adapter's `normalize`, the iCal expander, corrections overriding source data, prompt assembly, the four tools, drafts, the budget and rate limiter, the question log, the plover season math, GitHub App JWT signing and webhook verification, the markdown renderer. `npm run golden` runs the spec's golden questions against the real model and data and prints each answer with its tool calls.
@@ -183,7 +199,7 @@ index.js               Vercel entry (exports the app from the committed dist/)
 dist/                  compiled output, committed for Vercel
   cli.ts               nagent
   data/                repo loader, record types, cache, search index, source loader
-  adapters/            repo, supabase-rest, ics, llm-txt, neighborhood-api, registry
+  adapters/            repo, supabase-rest, ics, llm-txt, neighborhood-api, commons, registry
   vitals/              feed readers for tide, water, air, plovers, park alerts, wildlife
   agent/               prompt, tools, drafts, agent loop, budget, question log, classifier
   github/              GitHub App JWT, PRs, issues, webhook verification
@@ -192,6 +208,7 @@ dist/                  compiled output, committed for Vercel
   safety/              injection scanner
 fixtures/elsewhere/    a fictional neighborhood's data repo (the fork test)
 template/              a blank data repo to copy for a new place
+places/civic-commons/  the notes for Commons Knowy, a Knowy for the Civic Commons
 docs/                  REMIX.md, STEWARDING.md, commons-notes.md
 .reltech.yml           manifest for the relational tech network, with the build prompt
 golden.yml             the acceptance questions

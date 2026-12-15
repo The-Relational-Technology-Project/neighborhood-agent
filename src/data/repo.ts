@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import YAML from "yaml";
 import { parseFrontmatter } from "./frontmatter.js";
-import type { Block, BlockNote, Constituent, Correction, DataRepo, FrontmatterDoc, Person, Place, RecsFile, Door, Resource, SourceDef, WelcomeConfig } from "./types.js";
+import type { Block, BlockNote, Constituent, Correction, DataRepo, FrontmatterDoc, Person, Place, Profile, RecsFile, Door, Resource, SourceDef, WelcomeConfig } from "./types.js";
 
 const exec = promisify(execFile);
 
@@ -191,6 +191,20 @@ function parseWelcome(text: string, errors: string[]): WelcomeConfig {
   }
 }
 
+/** agent.yml: one mapping. Absent means a neighborhood. A bad file is reported, never half-used. */
+function parseProfile(text: string, errors: string[]): Profile | undefined {
+  if (!text.trim()) return undefined;
+  try {
+    const doc = YAML.parse(text) as Profile | null;
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return {};
+    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
+    return { ...doc, nav: list(doc.nav), topics: list(doc.topics), drafts: list(doc.drafts), home: doc.home ? { ...doc.home, suggestions: list(doc.home.suggestions) } : undefined, contribute: doc.contribute ? { ...doc.contribute, types: list(doc.contribute.types) } : undefined };
+  } catch (err) {
+    errors.push(`agent.yml: ${(err as Error).message.split("\n")[0]}`);
+    return undefined;
+  }
+}
+
 export async function loadRepo(root: string): Promise<DataRepo> {
   const loadErrors: string[] = [];
   const placeMd = await readText(path.join(root, "place.md"));
@@ -272,6 +286,10 @@ export async function loadRepo(root: string): Promise<DataRepo> {
     root,
     sha: await repoSha(root),
     placeMd,
+    profile: parseProfile(await readText(path.join(root, "agent.yml")), loadErrors),
+    behaviorMd: await readText(path.join(root, "behavior.md")),
+    aboutMd: await readText(path.join(root, "about.md")),
+    themeCss: await readText(path.join(root, "brand", "theme.css")),
     stewardsMd: await readText(path.join(root, "STEWARDS.md")),
     welcomeMd: await readText(path.join(root, "welcome.md")),
     welcome: parseWelcome(await readText(path.join(root, "welcome.yml")), loadErrors),
