@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE, loadFixture, tmpCache } from "./helpers.js";
-import { buildPlan, interestsFor, planText } from "../src/welcome/plan.js";
+import { buildPlan, interestsFor, keepOnly, planKeys, planText, type WelcomePlan } from "../src/welcome/plan.js";
 
 describe("the landing page for a new neighbor", () => {
   it("makes bubbles from the notes' own groups when the place wrote no settings", async () => {
@@ -122,8 +122,36 @@ describe("the landing page for a new neighbor", () => {
       expect(sent[3].to).toBe("api@example.com");
       expect(sent[3].text).toContain("https://welcome.example/?where=");
       expect(sent[4].text).toContain("asked Elsewhere Welcome for a welcome plan");
+      // Only the lines a neighbor picked: the email carries those and says so.
+      const whole = ((await (await app.request(`/api/welcome?where=${encodeURIComponent(where)}`)).json()) as { plan: WelcomePlan }).plan;
+      const spot = whole.hangouts[0];
+      if (spot) {
+        const some = await api("test-key", { email: "picks@example.com", keep: [planKeys.spot(spot), "not a key"] });
+        expect(some.status).toBe(200);
+        const text = sent[sent.length - 1].text;
+        expect(text).toContain("Here is what you picked");
+        expect(text).toContain(spot.name);
+        for (const other of whole.hangouts.slice(1)) expect(text).not.toContain(`- ${other.name}`);
+        expect(text).not.toContain("HISTORY AROUND YOUR CORNER");
+      }
       expect((await api("test-key", { email: "nope" })).status).toBe(400);
       expect((await api("test-key", { where: "nowhere at all", email: "api2@example.com" })).status).toBe(404);
     } finally { globalThis.fetch = realFetch; }
+  });
+});
+
+describe("keeping only what a neighbor picked", () => {
+  it("drops every line that wasn't picked and leaves the welcome itself", () => {
+    const g = (name: string) => ({ name, what: "A group." });
+    const plan = { asked: "x", found: true, label: "X", about: ["About."], sweeping: ["Tue"], special: [], photos: [], history: [{ title: "Old Story", text: "t" }, { title: "Other", text: "t" }], chats: [{ ...g("Chatty"), chat: "https://example.org/c" }], today: [{ title: "Potluck", when: "6pm", url: "u", source: "s" }], tomorrow: [], week: [{ title: "Potluck", when: "Thu 6pm", url: "u", source: "s" }], hangouts: [{ name: "Cafe", what: "w" }], picks: [], first: g("Club"), interests: [{ id: "a", label: "A", groups: [g("Dawn"), g("Dusk")], events: [] }], doors: [g("Door")], join: { title: "Join", text: "t", url: "https://example.org", linkLabel: "Join" } } as WelcomePlan;
+    const kept = keepOnly(plan, [planKeys.note(plan.history[0]), planKeys.event(plan.week[0]), planKeys.group(g("Dusk"))]);
+    expect(kept.history.map((n) => n.title)).toEqual(["Old Story"]);
+    expect(kept.today).toEqual([]);
+    expect(kept.week).toHaveLength(1);
+    expect(kept.interests[0].groups.map((x) => x.name)).toEqual(["Dusk"]);
+    expect(kept.first).toBeUndefined();
+    expect(kept.chats).toEqual([]);
+    expect(kept.join?.title).toBe("Join");
+    expect(planKeys.group(g("Sunset Social Club!"))).toBe("g-sunset-social-club");
   });
 });

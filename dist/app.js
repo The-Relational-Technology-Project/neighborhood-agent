@@ -19,7 +19,7 @@ import { RateLimiter } from "./agent/budget.js";
 import { chatScript } from "./web/chat.js";
 import { swScript } from "./web/sw.js";
 import { askCard, registerCommons, relayOn } from "./knowers/routes.js";
-import { buildPlan, interestsFor, planText } from "./welcome/plan.js";
+import { buildPlan, interestsFor, keepOnly, planText } from "./welcome/plan.js";
 import { example, planHref, welcomePage } from "./web/welcome.js";
 import { aboutPage, contactPage, correctPage, homePage, proposalsPage, sourcesPage, stewardsPage, vitalLine } from "./web/pages.js";
 export function createApp(state) {
@@ -119,7 +119,7 @@ export function createApp(state) {
     const welcomeReads = new RateLimiter(300);
     const WELCOME_CORS = { "access-control-allow-origin": "*" };
     const welcomeBase = (c) => (state.cfg.siteUrl ?? new URL(c.req.url).origin).replace(/\/$/, "");
-    const picksOf = (raw) => [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter((v) => /^[a-z0-9-]{1,40}$/.test(v)))].slice(0, 6);
+    const picksOf = (raw) => [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter((v) => /^[a-z0-9-]{1,40}$/.test(v)))].slice(0, 14);
     const siteName = () => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
     const placeName = () => state.repo.placeMd.match(/^#\s+(.+)$/m)?.[1] ?? "the neighborhood";
     /** The landing page's own site: a second domain pointed here, named in welcome.yml (`site.host`). */
@@ -142,9 +142,11 @@ export function createApp(state) {
         const plan = where.trim() ? await buildPlan(state, { where, interests: picked }) : undefined;
         return c.html(welcomePage(state, interests, plan, picked, { own, canEmail: Boolean(state.cfg.email.apiKey) }), 200, { "cache-control": "no-store" });
     };
-    async function sendPlan(plan, ask) {
-        if (!plan.found)
+    async function sendPlan(whole, ask) {
+        if (!whole.found)
             return { notFound: true };
+        const picksOnly = Boolean(ask.keep?.length);
+        const plan = picksOnly ? keepOnly(whole, ask.keep ?? []) : whole;
         const { email, name, hello, sender, planUrl } = ask;
         if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(email))
             return { error: "That email doesn't look right. Check it and try again.", status: 400 };
@@ -153,7 +155,7 @@ export function createApp(state) {
         if (!welcomeSends.allow("welcome:" + ask.ip) || !welcomeSends.allow("welcome:" + email.toLowerCase()))
             return { error: "That's a few in a row. Try again in an hour, or bookmark this page; the link holds your plan.", status: 429 };
         try {
-            await sendEmail(state.cfg, { to: email, subject: `Your first week in ${placeName().replace(/^The /, "the ")}`, text: `${name ? `Hi ${name},\n\n` : ""}${planText(plan, { siteName: sender, placeName: placeName(), planUrl, followUp: hello && emailConfigured(state.cfg, state.repo) })}`, replyTo: stewardAddresses(state.cfg, state.repo) });
+            await sendEmail(state.cfg, { to: email, subject: `Your first week in ${placeName().replace(/^The /, "the ")}`, text: `${name ? `Hi ${name},\n\n` : ""}${planText(plan, { siteName: sender, placeName: placeName(), planUrl, followUp: hello && emailConfigured(state.cfg, state.repo), picksOnly })}`, replyTo: stewardAddresses(state.cfg, state.repo) });
         }
         catch (err) {
             console.error("[welcome] plan email", err);
@@ -234,7 +236,8 @@ export function createApp(state) {
         const where = String(body.where ?? "").slice(0, 200);
         const picked = picksOf([body.i].flat().map((v) => String(v ?? "")));
         const plan = await buildPlan(state, { where, interests: picked });
-        const out = await sendPlan(plan, { where, picked, email: String(body.email ?? "").trim().slice(0, 200), name: cleanName(body.name), hello: body.hello === true, ip: String(body.ip ?? "").slice(0, 60) || "welcome-site", sender: site.name ?? "Welcome", planUrl: `https://${host}${planHref(where, picked, "/")}` });
+        const keep = [...new Set([body.keep].flat().map((v) => String(v ?? "")).filter((v) => /^[egcns]-[a-z0-9-]{1,48}$/.test(v)))].slice(0, 80);
+        const out = await sendPlan(plan, { where, picked, keep, email: String(body.email ?? "").trim().slice(0, 200), name: cleanName(body.name), hello: body.hello === true, ip: String(body.ip ?? "").slice(0, 60) || "welcome-site", sender: site.name ?? "Welcome", planUrl: `https://${host}${planHref(where, picked, "/")}` });
         if ("notFound" in out)
             return c.json({ error: "Those cross streets aren't on the map." }, 404);
         return "ok" in out ? c.json({ ok: out.ok, told: out.told }) : c.json({ error: out.error }, out.status);

@@ -185,7 +185,7 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
     return g ? { name: g.title, what: clip(g.text.replace(/\s*Category:.*$/i, ""), 160), url: g.url ?? g.source.url } : undefined;
   };
   const all = interestsFor(repo, index);
-  const picked = [...new Set((args.interests ?? []).map((s) => String(s).toLowerCase().trim()))].map((id) => all.find((i) => i.id === id)).filter((i): i is WelcomeInterest => Boolean(i)).slice(0, 6);
+  const picked = [...new Set((args.interests ?? []).map((s) => String(s).toLowerCase().trim()))].map((id) => all.find((i) => i.id === id)).filter((i): i is WelcomeInterest => Boolean(i)).slice(0, 14);
   const shownGroups = new Set<string>(firstDoor ? [norm(firstDoor.group)] : []);
   const shownEvents = new Set<string>();
   for (const it of picked) {
@@ -212,15 +212,44 @@ export async function buildPlan(ctx: { repo: DataRepo; index: SearchIndex }, arg
   return plan;
 }
 
+/**
+ * A short name for one line of a plan, so a page can say "just these" and both sides mean the same
+ * line: the kind (e an event, g a group, c a group chat, n a note, s a spot) and its name, plainly.
+ */
+export const itemKey = (kind: "e" | "g" | "c" | "n" | "s", ...parts: (string | undefined)[]): string =>
+  `${kind}-${parts.filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)}`;
+export const planKeys = {
+  event: (e: PlanEvent) => itemKey("e", e.title, e.when),
+  group: (g: PlanGroup) => itemKey("g", g.name),
+  chat: (g: PlanGroup) => itemKey("c", g.name),
+  note: (n: PlanNote) => itemKey("n", n.title),
+  spot: (s: PlanSpot) => itemKey("s", s.name),
+};
+
+/** The same plan with only the lines a neighbor picked. The club, the host and the invitation stay: they are the welcome itself. */
+export function keepOnly(plan: WelcomePlan, keys: string[]): WelcomePlan {
+  const on = new Set(keys);
+  const k = planKeys;
+  return {
+    ...plan, about: [], sweeping: [],
+    special: plan.special.filter((n) => on.has(k.note(n))), photos: plan.photos.filter((n) => on.has(k.note(n))), history: plan.history.filter((n) => on.has(k.note(n))),
+    today: plan.today.filter((e) => on.has(k.event(e))), tomorrow: plan.tomorrow.filter((e) => on.has(k.event(e))), week: plan.week.filter((e) => on.has(k.event(e))),
+    hangouts: plan.hangouts.filter((s) => on.has(k.spot(s))), picks: plan.picks.filter((s) => on.has(k.spot(s))),
+    first: plan.first && on.has(k.group(plan.first)) ? plan.first : undefined,
+    interests: plan.interests.map((i) => ({ ...i, groups: i.groups.filter((g) => on.has(k.group(g))), events: i.events.filter((e) => on.has(k.event(e))) })),
+    doors: plan.doors.filter((g) => on.has(k.group(g))), chats: plan.chats.filter((g) => on.has(k.chat(g))),
+  };
+}
+
 /** The plan as a plain-text email: what the page showed, with its links, and nothing else. */
-export function planText(plan: WelcomePlan, o: { siteName: string; placeName: string; planUrl: string; followUp: boolean }): string {
+export function planText(plan: WelcomePlan, o: { siteName: string; placeName: string; planUrl: string; followUp: boolean; picksOnly?: boolean }): string {
   const out: string[] = [];
   const ev = (e: PlanEvent) => `- ${e.when}: ${e.title}${e.location ? `, ${e.location}` : ""}${e.far ? ` (${e.far})` : ""}\n  ${e.url}`;
   const gr = (g: PlanGroup) => `- ${g.name}: ${g.what}${g.how ? ` ${g.how}` : ""}${g.url ? `\n  ${g.url}` : ""}`;
-  out.push(`Welcome to ${o.placeName.replace(/^The /, "the ")}.`, "", plan.found ? `Here is your plan for ${plan.label}, as of today. The calendars move, so the page stays fresher than this email:` : "Here is your plan, as of today. The calendars move, so the page stays fresher than this email:", o.planUrl);
+  out.push(`Welcome to ${o.placeName.replace(/^The /, "the ")}.`, "", o.picksOnly ? `Here is what you picked from your plan for ${plan.label}, as of today. The whole plan, kept fresh, is here:` : plan.found ? `Here is your plan for ${plan.label}, as of today. The calendars move, so the page stays fresher than this email:` : "Here is your plan, as of today. The calendars move, so the page stays fresher than this email:", o.planUrl);
   if (plan.join) out.push("", `FIRST: ${plan.join.title.toUpperCase()}`, plan.join.text.trim(), plan.join.url);
   const nt = (n: PlanNote) => `- ${n.title}${n.years ? ` (${n.years})` : ""}${n.far ? `, ${n.far}` : ""}: ${n.text}${n.url ? `\n  ${n.url}` : ""}`;
-  if (plan.about.length || plan.special.length) out.push("", "WHAT'S SPECIAL ABOUT YOUR BLOCK", ...plan.about, ...plan.special.map(nt), ...plan.photos.map(nt), ...plan.sweeping);
+  if (plan.about.length || plan.special.length || plan.photos.length) out.push("", "WHAT'S SPECIAL ABOUT YOUR BLOCK", ...plan.about, ...plan.special.map(nt), ...plan.photos.map(nt), ...plan.sweeping);
   if (plan.history.length) out.push("", "HISTORY AROUND YOUR CORNER", ...plan.history.map(nt));
   if (plan.today.length) out.push("", "TODAY", ...plan.today.map(ev));
   if (plan.tomorrow.length) out.push("", "TOMORROW", ...plan.tomorrow.map(ev));
