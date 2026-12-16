@@ -103,6 +103,27 @@ describe("the landing page for a new neighbor", () => {
       const bot = await post({ email: "bot@example.com", website: "http://spam" }, "4.4.4.4");
       expect(await bot.text()).toContain("Sent.");
       expect(sent).toHaveLength(3);
+
+      // The same plan as data, for a welcome site kept in its own repo. Reading is open; sending needs the shared key.
+      const data = await (await app.request(`/api/welcome?where=${encodeURIComponent(where)}`)).json() as { place: string; example: string; interests: Array<{ id: string; label: string }>; plan?: { found: boolean; label: string } };
+      expect(data.plan?.found).toBe(true);
+      expect(Array.isArray(data.interests)).toBe(true);
+      expect(JSON.stringify(data.interests)).not.toContain("search");
+      expect((await (await app.request("/api/welcome")).json() as { plan?: unknown }).plan).toBeUndefined();
+      const api = (key: string | undefined, body: Record<string, unknown>) => app.request("/api/welcome/send", { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify({ where, ...body }) });
+      expect((await api("anything", { email: "api@example.com" })).status).toBe(401);
+      state.cfg.welcomeSiteKey = "test-key";
+      expect((await api(undefined, { email: "api@example.com" })).status).toBe(401);
+      expect((await api("wrong-key", { email: "api@example.com" })).status).toBe(401);
+      const viaApi = await api("test-key", { email: "api@example.com", name: "Lee", hello: true, ip: "5.5.5.5" });
+      expect(viaApi.status).toBe(200);
+      expect(((await viaApi.json()) as { told: boolean }).told).toBe(true);
+      expect(sent).toHaveLength(5);
+      expect(sent[3].to).toBe("api@example.com");
+      expect(sent[3].text).toContain("https://welcome.example/?where=");
+      expect(sent[4].text).toContain("asked Elsewhere Welcome for a welcome plan");
+      expect((await api("test-key", { email: "nope" })).status).toBe(400);
+      expect((await api("test-key", { where: "nowhere at all", email: "api2@example.com" })).status).toBe(404);
     } finally { globalThis.fetch = realFetch; }
   });
 });

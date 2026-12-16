@@ -1,5 +1,6 @@
 /** The public channel: one site, a few pages, one streaming chat endpoint. */
 import fs from "node:fs/promises";
+import { timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -19,7 +20,7 @@ import { chatScript } from "./web/chat.js";
 import { swScript } from "./web/sw.js";
 import { askCard, registerCommons, relayOn } from "./knowers/routes.js";
 import { buildPlan, interestsFor, planText } from "./welcome/plan.js";
-import { planHref, welcomePage } from "./web/welcome.js";
+import { example, planHref, welcomePage } from "./web/welcome.js";
 import { aboutPage, contactPage, correctPage, homePage, proposalsPage, sourcesPage, stewardsPage, vitalLine } from "./web/pages.js";
 export function createApp(state) {
     const app = new Hono();
@@ -115,6 +116,9 @@ export function createApp(state) {
      * stewards only when they tick the box asking for a hello, and then only by email.
      */
     const welcomeSends = new RateLimiter(4, 60 * 60 * 1000);
+    const welcomeReads = new RateLimiter(300);
+    const WELCOME_CORS = { "access-control-allow-origin": "*" };
+    const welcomeBase = (c) => (state.cfg.siteUrl ?? new URL(c.req.url).origin).replace(/\/$/, "");
     const picksOf = (raw) => [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter((v) => /^[a-z0-9-]{1,40}$/.test(v)))].slice(0, 6);
     const siteName = () => state.repo.placeMd.match(/Working name:\s*\*\*(.+?)\*\*/)?.[1] ?? "Neighborhood agent";
     const placeName = () => state.repo.placeMd.match(/^#\s+(.+)$/m)?.[1] ?? "the neighborhood";
@@ -138,36 +142,22 @@ export function createApp(state) {
         const plan = where.trim() ? await buildPlan(state, { where, interests: picked }) : undefined;
         return c.html(welcomePage(state, interests, plan, picked, { own, canEmail: Boolean(state.cfg.email.apiKey) }), 200, { "cache-control": "no-store" });
     };
-    const welcomeSend = async (c) => {
-        const own = ownSite(c);
-        const base = own ? "/" : "/welcome";
-        const sender = own?.name ?? siteName();
-        const form = await c.req.parseBody();
-        const where = String(form.where ?? "").slice(0, 200);
-        const picked = picksOf([String(form.i ?? "")]);
-        const interests = interestsFor(state.repo, state.index);
-        const plan = await buildPlan(state, { where, interests: picked });
-        const page = (result) => c.html(welcomePage(state, interests, plan, picked, { own, canEmail: Boolean(state.cfg.email.apiKey), result }), 200, { "cache-control": "no-store" });
+    async function sendPlan(plan, ask) {
         if (!plan.found)
-            return c.redirect(planHref(where, picked, base));
-        if (String(form.website ?? ""))
-            return page({ ok: "Sent. Check your inbox." });
-        const email = String(form.email ?? "").trim().slice(0, 200);
-        const name = String(form.name ?? "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60);
-        const hello = String(form.hello ?? "") === "yes";
+            return { notFound: true };
+        const { email, name, hello, sender, planUrl } = ask;
         if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(email))
-            return page({ error: "That email doesn't look right. Check it and try again." });
+            return { error: "That email doesn't look right. Check it and try again.", status: 400 };
         if (!state.cfg.email.apiKey)
-            return page({ error: "Email isn't set up here yet. Bookmark this page instead; the link holds your plan." });
-        if (!welcomeSends.allow("welcome:" + clientIp(c)) || !welcomeSends.allow("welcome:" + email.toLowerCase()))
-            return page({ error: "That's a few in a row. Try again in an hour, or bookmark this page; the link holds your plan." });
-        const planUrl = (own ? own.origin : siteBase(c)) + planHref(where, picked, base);
+            return { error: "Email isn't set up here yet. Bookmark this page instead; the link holds your plan.", status: 503 };
+        if (!welcomeSends.allow("welcome:" + ask.ip) || !welcomeSends.allow("welcome:" + email.toLowerCase()))
+            return { error: "That's a few in a row. Try again in an hour, or bookmark this page; the link holds your plan.", status: 429 };
         try {
             await sendEmail(state.cfg, { to: email, subject: `Your first week in ${placeName().replace(/^The /, "the ")}`, text: `${name ? `Hi ${name},\n\n` : ""}${planText(plan, { siteName: sender, placeName: placeName(), planUrl, followUp: hello && emailConfigured(state.cfg, state.repo) })}`, replyTo: stewardAddresses(state.cfg, state.repo) });
         }
         catch (err) {
             console.error("[welcome] plan email", err);
-            return page({ error: "That didn't go through. Try again in a little while, or bookmark this page; the link holds your plan." });
+            return { error: "That didn't go through. Try again in a little while, or bookmark this page; the link holds your plan.", status: 502 };
         }
         let told = false;
         if (hello && emailConfigured(state.cfg, state.repo)) {
@@ -189,12 +179,66 @@ export function createApp(state) {
                 console.error("[welcome] steward email", err);
             }
         }
-        return page({ ok: told ? "Sent. Check your inbox. A neighbor will write to say hello." : "Sent. Check your inbox." });
+        return { ok: told ? "Sent. Check your inbox. A neighbor will write to say hello." : "Sent. Check your inbox.", told };
+    }
+    const cleanName = (v) => String(v ?? "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60);
+    const welcomeSend = async (c) => {
+        const own = ownSite(c);
+        const base = own ? "/" : "/welcome";
+        const form = await c.req.parseBody();
+        const where = String(form.where ?? "").slice(0, 200);
+        const picked = picksOf([String(form.i ?? "")]);
+        const interests = interestsFor(state.repo, state.index);
+        const plan = await buildPlan(state, { where, interests: picked });
+        const page = (result) => c.html(welcomePage(state, interests, plan, picked, { own, canEmail: Boolean(state.cfg.email.apiKey), result }), 200, { "cache-control": "no-store" });
+        if (!plan.found)
+            return c.redirect(planHref(where, picked, base));
+        if (String(form.website ?? ""))
+            return page({ ok: "Sent. Check your inbox." });
+        const out = await sendPlan(plan, { where, picked, email: String(form.email ?? "").trim().slice(0, 200), name: cleanName(form.name), hello: String(form.hello ?? "") === "yes", ip: clientIp(c), sender: own?.name ?? siteName(), planUrl: (own ? own.origin : siteBase(c)) + planHref(where, picked, base) });
+        return "notFound" in out ? c.redirect(planHref(where, picked, base)) : page("ok" in out ? { ok: out.ok } : { error: out.error });
     };
     app.get("/welcome", welcomeGet);
     app.post("/welcome/send", welcomeSend);
     // On the welcome site's own domain the page is the front door, and nothing else of the agent's is.
     app.post("/send", (c) => (ownSite(c) ? welcomeSend(c) : c.notFound()));
+    /*
+     * The same plan as data, for a welcome site a place keeps in its own repo and on its own domain: that
+     * site draws the page, this server reads the notes and calendars. Reading is open, like the page.
+     * Sending email is not: it needs WELCOME_SITE_KEY, and it writes only as a site welcome.yml names
+     * (`site.host`, `site.name`), so nobody can borrow this server to send mail under another name.
+     */
+    app.get("/api/welcome", async (c) => {
+        if (!welcomeReads.allow(clientIp(c)))
+            return c.json({ error: "Too many requests. Try again in a few minutes." }, 429, WELCOME_CORS);
+        const where = (c.req.query("where") ?? "").slice(0, 200);
+        const picked = picksOf(c.req.queries("i") ?? []);
+        const cfg = state.repo.welcome;
+        return c.json({
+            place: placeName(), agent: { name: siteName(), url: welcomeBase(c) }, example: example(state), intro: cfg.intro, followUp: cfg.follow_up,
+            canEmail: Boolean(state.cfg.email.apiKey && state.cfg.welcomeSiteKey),
+            interests: interestsFor(state.repo, state.index).map((i) => ({ id: i.id, label: i.label, size: i.size })), picked,
+            plan: where.trim() ? await buildPlan(state, { where, interests: picked }) : undefined,
+        }, 200, { ...WELCOME_CORS, "cache-control": "no-store" });
+    });
+    app.post("/api/welcome/send", async (c) => {
+        const key = state.cfg.welcomeSiteKey;
+        const given = Buffer.from((c.req.header("authorization") ?? "").replace(/^Bearer\s+/i, ""));
+        if (!key || given.length !== Buffer.byteLength(key) || !timingSafeEqual(given, Buffer.from(key)))
+            return c.json({ error: "Not allowed." }, 401);
+        const site = state.repo.welcome.site;
+        const host = [site?.host].flat().map((h) => String(h ?? "").toLowerCase().replace(/^www\./, "")).find((h) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(h));
+        if (!site || !host)
+            return c.json({ error: "No welcome site is named in welcome.yml." }, 404);
+        const body = (await c.req.json().catch(() => ({})));
+        const where = String(body.where ?? "").slice(0, 200);
+        const picked = picksOf([body.i].flat().map((v) => String(v ?? "")));
+        const plan = await buildPlan(state, { where, interests: picked });
+        const out = await sendPlan(plan, { where, picked, email: String(body.email ?? "").trim().slice(0, 200), name: cleanName(body.name), hello: body.hello === true, ip: String(body.ip ?? "").slice(0, 60) || "welcome-site", sender: site.name ?? "Welcome", planUrl: `https://${host}${planHref(where, picked, "/")}` });
+        if ("notFound" in out)
+            return c.json({ error: "Those cross streets aren't on the map." }, 404);
+        return "ok" in out ? c.json({ ok: out.ok, told: out.told }) : c.json({ error: out.error }, out.status);
+    });
     /* The place pack: the neighborhood's public data for other tools (see src/place/pack.ts). */
     const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, mcp-protocol-version, mcp-session-id, accept", "access-control-max-age": "86400" };
     const packReads = new RateLimiter(300);

@@ -71,6 +71,7 @@ export function loadConfig() {
             webhookSecret: env("GITHUB_WEBHOOK_SECRET"),
         },
         siteUrl: env("SITE_URL"),
+        welcomeSiteKey: env("WELCOME_SITE_KEY"),
         email: {
             apiKey: env("RESEND_API_KEY"),
             from: env("EMAIL_FROM", "Knowy Plover <knowy@relationaltechproject.org>"),

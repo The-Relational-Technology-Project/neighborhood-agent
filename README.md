@@ -97,6 +97,8 @@ There is no geocoder and no outside call: the lookup matches street names agains
 
 - **Its own site, if the place wants one.** Point a second domain at this server and name it in `welcome.yml` (`site: {host, name, by, by_url}`). `site.icon`, `site.touch_icon` and `site.social_image` name files in the data repo's `brand/` folder for that domain's tab icon, home-screen icon and link preview (1200x630); without them it shows none, never the agent's. On that domain the page is the front door at `/`, under its own name and byline, without the agent's menu, logo or other pages in view; plan links and the email carry that domain. `join:` puts one first step on every plan, such as joining the place's club. The same page stays at `/welcome` on the agent's site.
 
+- **Or a welcome site in its own repo.** A place can keep the page somewhere else entirely and ask this server only for the plan: `GET /api/welcome?where=46th+and+Judah&i=ocean,kids` answers with the bubbles and the plan as JSON (open, like the page). `POST /api/welcome/send` emails that plan once; it needs `WELCOME_SITE_KEY` as a bearer token, shared between the two deployments, and it writes only under the name and domain `welcome.yml` gives in `site`. [sunset-welcome](https://github.com/The-Relational-Technology-Project/sunset-welcome) is the Outer Sunset's.
+
 Code: `src/welcome/plan.ts` (the plan, and its plain-text form), `src/web/welcome.ts` (the page).
 
 ## Run it

@@ -39,6 +39,8 @@ export interface Config {
     webhookSecret?: string;
   };
   siteUrl?: string;
+  /** Shared with a place's own welcome site (kept in its own repo) so it may ask this server to email a plan. Unset: that door is closed. */
+  welcomeSiteKey?: string;
   email: { apiKey?: string; from: string; to: string[] };
   /** Where neighbors' private contacts are kept: "resend" or "file". Default: resend when email is on. */
   contactStore?: string;
@@ -107,6 +109,7 @@ export function loadConfig(): Config {
       webhookSecret: env("GITHUB_WEBHOOK_SECRET"),
     },
     siteUrl: env("SITE_URL"),
+    welcomeSiteKey: env("WELCOME_SITE_KEY"),
     email: {
       apiKey: env("RESEND_API_KEY"),
       from: env("EMAIL_FROM", "Knowy Plover <knowy@relationaltechproject.org>")!,

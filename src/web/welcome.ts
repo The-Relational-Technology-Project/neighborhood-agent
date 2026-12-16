@@ -77,7 +77,7 @@ export function planHref(where: string, interests: string[], base = "/welcome"):
   return `${base}${q.size ? `?${q}` : ""}`;
 }
 
-function example(state: AppState): string {
+export function example(state: AppState): string {
   const b = state.repo.blocks[Math.floor(state.repo.blocks.length / 2)];
   return b && b.streets.length >= 2 ? `${b.streets[0]} and ${b.streets[1]}` : "Your street and the nearest cross street";
 }

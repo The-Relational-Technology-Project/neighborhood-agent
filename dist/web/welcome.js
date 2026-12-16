@@ -74,7 +74,7 @@ export function planHref(where, interests, base = "/welcome") {
         q.set("i", interests.join(","));
     return `${base}${q.size ? `?${q}` : ""}`;
 }
-function example(state) {
+export function example(state) {
     const b = state.repo.blocks[Math.floor(state.repo.blocks.length / 2)];
     return b && b.streets.length >= 2 ? `${b.streets[0]} and ${b.streets[1]}` : "Your street and the nearest cross street";
 }
