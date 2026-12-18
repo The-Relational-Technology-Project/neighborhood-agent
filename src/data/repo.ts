@@ -8,6 +8,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import YAML from "yaml";
 import { parseFrontmatter } from "./frontmatter.js";
+import { localDate } from "./index.js";
+import { parseLabels, resolveLabel } from "../labels/labels.js";
 import type { Block, BlockNote, Constituent, Correction, DataRepo, FrontmatterDoc, Person, Place, Profile, RecsFile, Door, Resource, SourceDef, WelcomeConfig } from "./types.js";
 
 const exec = promisify(execFile);
@@ -282,7 +284,7 @@ export async function loadRepo(root: string): Promise<DataRepo> {
     }
   } catch { /* no blocks folder */ }
 
-  return {
+  const repo: DataRepo = {
     root,
     sha: await repoSha(root),
     placeMd,
@@ -316,5 +318,42 @@ export async function loadRepo(root: string): Promise<DataRepo> {
     blocksSources,
     questionLogMd: await readText(path.join(root, "log", "questions.md")),
     settings: parseSettings(placeMd),
+    labels: parseLabels(await readText(path.join(root, "labels.yml")), loadErrors),
+    labelOf: new Map(),
+    labelNotes: [],
   };
+  applyLabels(repo);
+  return repo;
+}
+
+/**
+ * Read each memory's label and act on it before anything else sees the repo: a memory that is kept
+ * back, let go, or under a label nobody defined leaves the lists here, so the chat, the index, the
+ * pages and the pack all go without it. What the stewards need to look at is kept in labelNotes.
+ */
+export function applyLabels(repo: DataRepo, today = localDate()): void {
+  const set = repo.labels;
+  repo.labelOf = new Map();
+  repo.labelNotes = [];
+  if (!set.defs.length) return;
+  const keep = <T extends object>(folder: string, list: T[], read: (t: T) => { data: Record<string, unknown>; title: string; where: string; file?: string }): T[] =>
+    list.filter((item) => {
+      const { data, title, where, file } = read(item);
+      const r = resolveLabel(set, folder, data, today, file);
+      if (r.note) repo.labelNotes.push({ ...r.note, where, title });
+      if (r.label) repo.labelOf.set(item, r.label);
+      return r.use;
+    });
+  const doc = (folder: string) => (d: FrontmatterDoc) => ({ data: d.data, title: String(d.data.title ?? d.data.described_as ?? d.file), where: `${folder}/${d.file}`, file: d.file });
+  const entry = (file: string) => (e: object) => ({ data: e as Record<string, unknown>, title: String((e as { name?: string; title?: string }).name ?? (e as { title?: string }).title ?? ""), where: file });
+  repo.events = keep("events", repo.events, doc("events"));
+  repo.proposals = keep("proposals", repo.proposals, doc("proposals"));
+  repo.archive = keep("archive", repo.archive, doc("archive"));
+  repo.knowers = keep("knowers", repo.knowers, doc("knowers"));
+  repo.knowledge = keep("knowledge", repo.knowledge, doc("knowledge"));
+  repo.people = keep("people", repo.people, entry("people.yml"));
+  repo.orgs = keep("people", repo.orgs, entry("people.yml"));
+  repo.places = keep("places", repo.places, entry("places.yml"));
+  repo.resources = keep("resources", repo.resources, entry("resources.yml"));
+  repo.blockNotes = keep("blocks", repo.blockNotes, (n) => ({ data: n as unknown as Record<string, unknown>, title: n.title, where: n.file }));
 }

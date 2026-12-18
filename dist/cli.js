@@ -7,6 +7,7 @@
  *   nagent vitals           the vital signs line
  *   nagent sources          source statuses
  *   nagent golden [file]    run the golden questions (needs a model)
+ *   nagent revisit          what the place's labels ask of the stewards today (labels.yml)
  *   nagent log-pr           open a PR adding new question-log rows to log/questions.md
  */
 import { goldenReport, runGolden } from "./agent/golden.js";
@@ -16,6 +17,8 @@ import YAML from "yaml";
 import { AppState } from "./state.js";
 import { formatVitals, getVitalSigns } from "./vitals/index.js";
 import { formatRecord } from "./agent/tools.js";
+import { loadRepo } from "./data/repo.js";
+import { formatLabelNotes } from "./labels/labels.js";
 const [, , cmd = "help", ...rest] = process.argv;
 const arg = rest.join(" ").trim();
 async function main() {
@@ -91,6 +94,16 @@ async function main() {
             console.log(goldenReport(runs));
             return;
         }
+        case "revisit": {
+            // Reads the data repo alone: no sources are fetched and no model runs.
+            const repo = await loadRepo(state.cfg.dataRepo);
+            if (!repo.labels.defs.length) {
+                console.log("This place keeps no labels (no labels.yml in the data repo).");
+                return;
+            }
+            console.log(formatLabelNotes(repo.labelNotes));
+            return;
+        }
         case "log-pr": {
             await state.init();
             const rows = state.log.rowsNotIn(state.repo.questionLogMd);
@@ -108,7 +121,7 @@ async function main() {
             return;
         }
         default:
-            console.log("nagent index | ask \"q\" | search \"words\" | vitals | sources | golden [file ...] [--json out] | golden-report [dir] | log-pr");
+            console.log("nagent index | ask \"q\" | search \"words\" | vitals | sources | golden [file ...] [--json out] | golden-report [dir] | revisit | log-pr");
     }
 }
 main().catch((err) => { console.error(err instanceof Error ? err.message : err); process.exit(1); });
