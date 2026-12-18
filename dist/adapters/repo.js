@@ -24,6 +24,8 @@ export const repoAdapter = {
         const src = sourceRef(ctx);
         const base = { source: src, fetched_at: ctx.fetchedAt };
         const out = [];
+        // The place's label on the doc or entry a record came from, when it has one (labels.yml).
+        const lab = (from) => { const label = repo.labelOf?.get(from); return label ? { label } : {}; };
         // Links neighbors see: the site's own pages when the source URL is the site; GitHub files only
         // when the steward pointed the source at GitHub (forks without a site).
         const onGithub = /github\.com/.test(src.url);
@@ -40,6 +42,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:events:${e.file.replace(/\.md$/, "")}`,
+                ...lab(e),
                 kind: "event",
                 title: String(d.title ?? e.file),
                 text: [e.body, d.host ? `Host: ${d.host}` : "", d.contact ? `Contact: ${d.contact}` : ""].filter(Boolean).join("\n"),
@@ -57,6 +60,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:proposals:${p.file.replace(/\.md$/, "")}`,
+                ...lab(p),
                 kind: "proposal",
                 title: String(d.title ?? p.file),
                 text: `Status: ${String(d.status ?? "open")}. Proposed by ${String(d.proposer ?? "a neighbor")} on ${String(d.opened ?? "")}.\n${p.body}`,
@@ -87,6 +91,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:people:${slug(person.name)}`,
+                ...lab(person),
                 kind: "person",
                 title: person.name,
                 text: [person.org ? `${person.org}.` : "", person.role ?? "", person.reach ? `Reach: ${person.reach}` : "", person.topics?.length ? `Good for: ${person.topics.join(", ")}` : ""].filter(Boolean).join(" "),
@@ -100,6 +105,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:places:${slug(place.name)}`,
+                ...lab(place),
                 kind: "place",
                 title: place.name,
                 text: [place.what ?? "", place.address ? `Address: ${place.address}.` : "", place.hours ? `Hours: ${place.hours} (source: ${place.hours_source ?? "unknown"}, verified ${place.last_verified ?? "never"}).` : "Hours: not known."].filter(Boolean).join(" "),
@@ -114,6 +120,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:resources:${slug(r.name)}`,
+                ...lab(r),
                 kind: "resource",
                 title: r.name,
                 text: [r.what, r.answers?.length ? `Answers: ${r.answers.join("; ")}.` : "", r.how_to_use ? `How to use: ${r.how_to_use}` : ""].filter(Boolean).join(" "),
@@ -142,18 +149,18 @@ export const repoAdapter = {
             const url = onGithub ? `${src.url}/blob/main/archive/${a.file}` : `${origin}/commons/notes/${name}`;
             const { intro, parts } = splitSections(a.body);
             if (!parts.length) {
-                out.push({ ...base, id: `repo:archive:${name}`, kind: "archive-note", title, text: a.body, url, tags });
+                out.push({ ...base, ...lab(a), id: `repo:archive:${name}`, kind: "archive-note", title, text: a.body, url, tags });
                 continue;
             }
             if (intro)
-                out.push({ ...base, id: `repo:archive:${name}`, kind: "archive-note", title, text: `${intro}\n\nSections: ${parts.map((p) => p.heading).join("; ")}.`, url, tags });
+                out.push({ ...base, ...lab(a), id: `repo:archive:${name}`, kind: "archive-note", title, text: `${intro}\n\nSections: ${parts.map((p) => p.heading).join("; ")}.`, url, tags });
             const seen = new Set();
             for (const p of parts) {
                 let key = slug(p.heading) || "section";
                 while (seen.has(key))
                     key += "-2";
                 seen.add(key);
-                out.push({ ...base, id: `repo:archive:${name}:${key}`, kind: "archive-note", title: `${title}: ${p.heading}`, text: p.text, url, tags });
+                out.push({ ...base, ...lab(a), id: `repo:archive:${name}:${key}`, kind: "archive-note", title: `${title}: ${p.heading}`, text: p.text, url, tags });
             }
         }
         for (const k of repo.knowers) {
@@ -164,6 +171,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:knowers:${k.file.replace(/\.md$/, "")}`,
+                ...lab(k),
                 kind: "knower",
                 title: `A neighbor who can be asked: ${as}`,
                 text: `Knows about: ${String(d.knows ?? "")}${k.body ? `\n${k.body}` : ""}\nOffered to be asked${d.since ? ` on ${String(d.since)}` : ""}. Describe them only as "${as}". To pass a neighbor's question along, call ask_a_neighbor with this id.`,
@@ -179,6 +187,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:knowledge:${name}`,
+                ...lab(k),
                 kind: "knowledge",
                 title: String(d.title ?? name),
                 text: [d.question ? `A neighbor asked: ${String(d.question)}` : "", k.body, `Shared by ${String(d.shared_by ?? "a neighbor")}${day ? ` on ${day}` : ""}.${d.how_known ? ` How they know: ${String(d.how_known)}.` : ""} This is a neighbor's own account.`].filter(Boolean).join("\n"),
@@ -194,6 +203,7 @@ export const repoAdapter = {
             out.push({
                 ...base,
                 id: `repo:blocks:${n.id}`,
+                ...lab(n),
                 kind: "block-note",
                 title: photo ? `Old photograph: ${n.title}${n.years ? `, ${n.years}` : ""}` : n.title,
                 text: [

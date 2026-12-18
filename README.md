@@ -137,12 +137,28 @@ Two open doors, so apps built for the place (in Relational Builder or anywhere) 
 
 - `GET /place.json`: the place (label, center, catchment, time zone), every source with its license and freshness, the constituents and their advocates, the rules that travel with the data, and how a tool can give back.
 - `GET /records.json`: the place's public records as plain JSON, for an app to fetch when it loads. `?q=` searches, `?kind=` lists or narrows (comma separated), `?upcoming=1` and `?on=YYYY-MM-DD` for dated records. CORS open.
-- `POST /mcp`: an open MCP server (JSON-RPC over HTTP, no auth, CORS open). Tools: `about_place`, `design_brief`, `live_endpoints`, `search`, `list`, `get`, `about_block`, `vital_signs`, `city_311`, `suggest_source`. Replies carry prose and `structuredContent` records.
+- `POST /mcp`: an open MCP server (JSON-RPC over HTTP, no auth, CORS open). Tools: `about_place`, `design_brief`, `live_endpoints`, `search`, `list`, `get`, `about_block`, `vital_signs`, `city_311`, `suggest_source`, and `labels` when the place keeps them. Replies carry prose and `structuredContent` records.
 - `design_brief` is the one to call before building: give it the idea in a sentence (and a block or corner), and it returns what already exists here that does something similar, what neighbors have already asked for, who to talk to first, what the notes hold about that block, the more-than-human neighbors a plan might touch, how the place sounds, and the rules that travel with the data. It is a starting point for a conversation with neighbors, not a replacement for one.
 - The three steps of a build map to three tools: `design_brief` before designing, `search` and `list` for real content, and `live_endpoints` to wire the app to the place. `live_endpoints` returns the plain URLs, what comes back, the sources and licenses behind the records an app needs, and a snippet to paste. The brief already names the live URL for each kind of record the idea touches.
 - The pack speaks in the place's own names. The agent's name, the credit line, and the examples in the tool descriptions come from the data repo (`place.md`, `constituents/`, `blocks/grid.yml`), so a fork never asks builders to credit another place.
 
 Nothing is in the pack that a neighbor couldn't already read on the site. `suggest_source` is the way back in: a tool offers its public feed, and it reaches the stewards like any other suggestion (5 an hour per caller). Reads are limited to 300 per 10 minutes per caller. The place lines (`center`, `catchment_miles`, `catchment_label`, `place_label`, `place_about`) live at the end of the data repo's `place.md`. Code: `src/place/pack.ts`.
+
+## Labels: what travels with each memory
+
+A place can label what it keeps. The idea comes from [Local Contexts](https://localcontexts.org), where a community writes its own labels for how its knowledge may be seen and used. These are a place's own labels in its own words, not the TK or BC Labels, which belong to Indigenous communities.
+
+`labels.yml` in the data repo lists them. Each label says who may see a memory (`see`), when to look at it again (`revisit`: `1y`, `6m`, `90d`, `never`), what happens on that day (`then`: `ask` or `let-go`), who decides, and what someone outside the place may do with it. A memory takes a label with `label: <id>` in its frontmatter or its entry in a list; `by_folder` and `default` cover the rest. `template/labels.yml` has the whole shape.
+
+- **Kept back.** A memory whose label says `see: stewards`, or that names a label nobody wrote, is dropped when the repo loads. The chat, the index, the pages and the pack never carry it.
+- **Let go.** A memory past its day under a `let-go` label is dropped the same way, on that day, with no deploy. A steward then takes the file out.
+- **Due.** Under an `ask` label it stays in use, and the record says it was due a second look.
+- **For stewards.** `npx tsx src/cli.ts revisit` lists what is let go, due, kept back, or has no day to count from. It reads the data repo only.
+- **For other tools.** Every labelled record carries `label` (name, meaning, `revisit_on`, `then`, who decides, outside use) in `/records.json` and the MCP replies. `/place.json` lists the labels and adds a rule to carry them. The MCP tool `labels` reads them out.
+
+What it does not do yet: letting go removes a memory from use, not from git history. A public data repo can also still be read directly, so `see: stewards` keeps something out of the agent, not out of sight. Labels cover the place's own notes (events, proposals, archive, knowers, knowledge, people, places, resources, block notes), not `recs/`, `dreams/`, or outside sources. A place with no `labels.yml` works as before.
+
+Code: `src/labels/labels.ts`, `applyLabels` in `src/data/repo.ts`.
 
 ## For stewards
 
@@ -154,6 +170,7 @@ You don't need to touch this repo. Everything you govern is in the data repo:
 - Fix something: merge a PR into `corrections/`, or write the file yourself.
 - Review a PR from the agent: `STEWARDS.md` in the data repo has the checklist.
 - Read the question log: `log/questions.md`. It's the quiet prize.
+- Say how a memory may be seen and used, and when to look at it again: `labels.yml` (see Labels above).
 
 ## Forking for another neighborhood
 
@@ -207,6 +224,7 @@ dist/                  compiled output, committed for Vercel
   github/              GitHub App JWT, PRs, issues, webhook verification
   knowers/             asking a neighbor: sealed links, the private contact store, the relay routes
   web/                 layout, pages, the chat script
+  labels/              the place's labels: who may see a memory, when to revisit it, who decides
   safety/              injection scanner
 fixtures/elsewhere/    a fictional neighborhood's data repo (the fork test)
 template/              a blank data repo to copy for a new place

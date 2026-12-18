@@ -1,0 +1,64 @@
+# Labels: what travels with each thing this place keeps.
+#
+# Inspired by Local Contexts (localcontexts.org), where a community writes its own labels for how
+# its knowledge may be seen and used. These are your place's own labels, in your own words. They
+# are not the TK or BC Labels, which belong to Indigenous communities.
+#
+# Write them together, and change them by pull request like everything else here. Delete this file
+# and nothing is labelled: the agent works the same without it.
+#
+# Each label says:
+#   see          everyone | stewards. "stewards" keeps a memory back: the agent never uses it.
+#                If this repo is public, a kept-back memory can still be read here. Keep truly
+#                private things somewhere else.
+#   revisit      when to look again: 1y, 6m, 90d, or never. Counted from the day a memory was
+#                labelled, shared or added (labelled:, shared:, added:, opened:, since:, date:, or
+#                the date at the start of its file name).
+#   then         ask: it stays in use and the stewards are told it is due.
+#                let-go: the agent stops using it that day; a steward then takes the file out.
+#   decides      who decides, in your words.
+#   outside_use  what someone outside the place may do with it, in your words.
+#
+# To label one memory, add `label: <id>` to its frontmatter or to its entry in a list. To give one
+# memory its own day, add `revisit: YYYY-MM-DD`.
+#
+# `npx tsx src/cli.ts revisit` (in the agent's repo) lists what is due, let go, or kept back.
+#
+# Letting go here means the agent stops using a memory and a steward removes the file. A git repo
+# still holds the old version in its history. If a memory must be gone entirely, the stewards
+# rewrite the history, or the memory should never have been kept in git.
+
+# The label for anything that names none. Remove this line to leave unlabelled things unlabelled.
+# default: open
+
+# A default for one folder, ahead of `default`.
+# by_folder:
+#   knowledge: neighbors-account
+
+labels: []
+#  - id: open
+#    name: Open
+#    means: Public and meant to travel.
+#    see: everyone
+#    revisit: never
+#    then: ask
+#    decides: The stewards.
+#    outside_use: Use it with credit to the place.
+#
+#  - id: neighbors-account
+#    name: A neighbor's account
+#    means: One neighbor's own words. Theirs first.
+#    see: everyone
+#    revisit: 1y
+#    then: ask
+#    decides: The neighbor who shared it, then the stewards.
+#    outside_use: Quote it with credit. Ask the stewards before training a model on it.
+#
+#  - id: for-a-season
+#    name: For a season
+#    means: True for now. Let it go when its time passes.
+#    see: everyone
+#    revisit: 6m
+#    then: let-go
+#    decides: The stewards.
+#    outside_use: Read it live. Do not keep a copy.

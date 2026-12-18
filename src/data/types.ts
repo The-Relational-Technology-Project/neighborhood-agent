@@ -62,6 +62,8 @@ export interface Profile {
   contribute?: { url?: string; types?: string[]; reviewed_by?: string };
 }
 
+import type { LabelNote, LabelSet, RecordLabel } from "../labels/labels.js";
+
 export interface SourceRef {
   id: string;
   name: string;
@@ -99,6 +101,8 @@ export interface NRecord {
   /** When a human last verified this (places, people). */
   verified_at?: string | null;
   corrections?: Correction[];
+  /** The place's label on this memory (labels.yml): what it means, when to look again, who decides. */
+  label?: RecordLabel;
   /** Flagged by the injection scanner. The text is still data; this just marks it. */
   suspicious?: boolean;
   extra?: Record<string, unknown>;
@@ -342,6 +346,12 @@ export interface DataRepo {
   /** Neighbors' recommendations, one file per source under recs/. */
   recs: RecsFile[];
   questionLogMd: string;
+  /** The place's own labels (labels.yml). Empty when it keeps none. */
+  labels: LabelSet;
+  /** The label each labelled memory carries, by the doc or list entry it was read from. */
+  labelOf: Map<object, RecordLabel>;
+  /** What the labels ask of the stewards today: memories due a second look, let go, or kept back. */
+  labelNotes: LabelNote[];
   /** Files that failed to parse on this load (e.g. "sources.yml: bad indentation at line 4"). */
   loadErrors: string[];
   /** Settings parsed from place.md (`key: value` lines at the end). */

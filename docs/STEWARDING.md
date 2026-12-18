@@ -93,6 +93,17 @@ Each one has a file: the creek, the garden, the birds, the street trees. The fil
 
 The agent keeps one thing: a weekly count of what people asked about, by topic, with nothing about who asked. Read it together now and then. A topic it keeps not knowing is a gap in the notes, or something the place wants and does not have.
 
+## Labels, and letting go
+
+Your place can write its own labels for what it keeps: who may see a memory, when to look at it again, who decides, and what people outside the place may do with it. They live in `labels.yml`, in your words. The idea comes from Local Contexts; these are your own labels, not the TK or BC Labels, which belong to Indigenous communities.
+
+Write them together. A label that nobody talked through is a setting, not an agreement.
+
+- A memory under a label that says `let-go` stops being used on its day. Then one of you takes the file out. Marking the day is yours to do however your place does such things.
+- A memory under a label that says `ask` stays in use and shows up as due. Keep it and set a new day, relabel it, or let it go.
+- When a neighbor asks for something of theirs to be taken out, take it out. Nobody owes a reason.
+- Taking a file out leaves its old version in the repo's history. If it has to be gone entirely, the history has to be rewritten, and a public repo may already have been copied. Say this plainly to anyone who shares something sensitive, before they share it.
+
 ## What a Knowy never does
 
 - Changes its own notes, or says a change is made before a steward accepts it.
